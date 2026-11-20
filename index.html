@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>เช็กอินรอบโลก</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: map-first tracker — big interactive map (flat or globe) left, passport-style stats + stamps right; stacks on phone */
+:root{
+  --bg:#edf2f5; --panel:#ffffff; --panel2:#f4f7f9; --ocean:#d3e2eb; --land:#b6c6d2; --land-hi:#97adbd;
+  --stroke:#edf2f5; --visited:#df7a12; --visited-hi:#b9620a; --fg:#0f1f2c; --muted:#587083; --line:#d6e1e8;
+  --grat:rgba(15,31,44,.08); --halo:rgba(120,170,210,.35); --cell:#dbe5ec; --on-visited:#ffffff;
+  --f-display:"Kanit","IBM Plex Sans Thai",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#07111a; --panel:#0d1b27; --panel2:#0a1620; --ocean:#0b1a27; --land:#1e3244; --land-hi:#2b4760;
+  --stroke:#0b1a27; --visited:#ffad3b; --visited-hi:#ffc670; --fg:#e5edf3; --muted:#86a0b4; --line:#1a2d3d;
+  --grat:rgba(160,200,235,.07); --halo:rgba(90,160,230,.28); --cell:#162a3a; --on-visited:#1a1004; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#07111a; --panel:#0d1b27; --panel2:#0a1620; --ocean:#0b1a27; --land:#1e3244; --land-hi:#2b4760;
+  --stroke:#0b1a27; --visited:#ffad3b; --visited-hi:#ffc670; --fg:#e5edf3; --muted:#86a0b4; --line:#1a2d3d;
+  --grat:rgba(160,200,235,.07); --halo:rgba(90,160,230,.28); --cell:#162a3a; --on-visited:#1a1004; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--visited);outline-offset:2px}
+.app{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.app{grid-template-columns:minmax(0,1fr) 360px;align-items:start}.side{position:sticky;top:14px}}
+
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:34px;height:34px;border-radius:50%;border:2px solid var(--visited);display:grid;place-items:center;position:relative}
+.brand-mark::before{content:"";position:absolute;inset:6px 2px;border-radius:50%;border:1.5px solid var(--visited);opacity:.7}
+.brand-mark::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--visited)}
+.brand h1{font-family:var(--f-display);font-weight:600;font-size:1.35rem;margin:0;letter-spacing:.01em}
+.brand small{display:block;color:var(--muted);font-size:.78rem;margin-top:-4px}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;font-size:.88rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--visited);color:var(--on-visited);font-weight:600}
+
+/* search */
+.search{position:relative;z-index:6}
+.search input{width:100%;padding:12px 14px 12px 40px;border-radius:12px;border:1px solid var(--line);background:var(--panel);outline:none}
+.search input:focus{border-color:var(--visited)}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;stroke:var(--muted)}
+.results{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:340px;overflow-y:auto}
+.res{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.res:last-child{border-bottom:0}
+.res:hover,.res.active{background:var(--panel2)}
+.res .fl{font-size:1.3rem;width:28px;text-align:center}
+.res .nm{flex:1;min-width:0}
+.res .nm b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res .nm span{font-size:.78rem;color:var(--muted)}
+.res .tg{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:.8rem;white-space:nowrap}
+.res .tg.on{background:var(--visited);border-color:var(--visited);color:var(--on-visited);font-weight:600}
+.res-empty{padding:12px;color:var(--muted);font-size:.88rem}
+
+/* map */
+.mapcol{display:grid;gap:12px;min-width:0}
+.mapcard{position:relative;height:clamp(360px,62vh,680px);background:var(--panel2);border:1px solid var(--line);border-radius:16px;overflow:hidden;touch-action:none}
+#map{width:100%;height:100%;display:block;cursor:grab}
+#map:active{cursor:grabbing}
+.sphere{fill:var(--ocean)}
+.grat{fill:none;stroke:var(--grat);stroke-width:.7;vector-effect:non-scaling-stroke}
+.c{fill:var(--land);stroke:var(--stroke);stroke-width:.6;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s}
+.c:hover{fill:var(--land-hi)}
+.c.on{fill:var(--visited)}
+.c.on:hover{fill:var(--visited-hi)}
+.c.sel{stroke:var(--fg);stroke-width:1.6}
+.dot{fill:var(--land-hi);stroke:var(--stroke);stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+.dot.on{fill:var(--visited)}
+.dot.sel{stroke:var(--fg);stroke-width:2}
+.halo{fill:url(#haloGrad)}
+.mapmsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.ctrls{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.ctrls button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:1.1rem;line-height:1;display:grid;place-items:center}
+.tip{position:absolute;pointer-events:none;background:var(--fg);color:var(--bg);font-size:.8rem;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-130%)}
+.hint{position:absolute;left:12px;top:12px;font-size:.78rem;color:var(--muted);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.25);display:grid;gap:12px}
+@media(min-width:700px){.sheet{right:auto;width:330px}}
+.sheet-top{display:flex;gap:12px;align-items:center;padding-right:30px}
+.sheet .flag{font-size:2.2rem;line-height:1}
+.s-name{font-family:var(--f-display);font-weight:600;font-size:1.3rem;line-height:1.2}
+.s-sub{color:var(--muted);font-size:.82rem}
+.sheet .x{position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;background:transparent;font-size:1.3rem;color:var(--muted);border-radius:8px}
+.s-row{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.s-row label{font-size:.85rem;color:var(--muted)}
+.s-row input{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 8px;font-family:var(--f-mono);font-size:.85rem}
+.btn-main{border:0;border-radius:10px;padding:11px;font-weight:600;background:var(--visited);color:var(--on-visited);font-size:1rem}
+.btn-main.undo{background:transparent;border:1px solid var(--line);color:var(--fg);font-weight:500}
+
+/* side */
+.side{display:grid;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.eyebrow{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-family:var(--f-mono)}
+.big{display:flex;align-items:baseline;gap:8px;margin:2px 0 4px}
+.big b{font-family:var(--f-display);font-weight:700;font-size:3.6rem;line-height:1;color:var(--visited);font-variant-numeric:tabular-nums}
+.big span{font-family:var(--f-display);font-size:1.6rem;color:var(--visited);font-weight:600}
+.big-sub{color:var(--muted);font-size:.9rem}
+.big-sub strong{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.cells{display:grid;grid-template-columns:repeat(39,1fr);gap:2px;margin:14px 0 12px}
+.cells i{aspect-ratio:1;border-radius:2px;background:var(--cell)}
+.cells i.on{background:var(--visited)}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv div{background:var(--panel2);border-radius:10px;padding:8px 10px}
+.kv b{display:block;font-family:var(--f-mono);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.kv span{font-size:.74rem;color:var(--muted)}
+
+.conts{display:grid;gap:10px;margin-top:10px}
+.cdrop summary{list-style:none;cursor:pointer;border-radius:8px;padding:4px 6px;margin:-4px -6px}
+.cdrop summary::-webkit-details-marker{display:none}
+.cdrop summary:hover{background:var(--panel2)}
+.cdrop .cont-h b{font-weight:500;display:flex;align-items:center;gap:6px}
+.cdrop .cont-h b::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;margin-right:2px}
+.cdrop[open] .cont-h b::before{transform:rotate(45deg)}
+.cdrop .pchips{max-height:260px;margin-top:8px}
+.cdrop .cmore{display:flex;gap:10px;font-size:.78rem;color:var(--muted);margin-top:6px}
+.cont-h{display:flex;justify-content:space-between;font-size:.88rem}
+.cont-h span{font-family:var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;font-size:.82rem}
+.bar{height:6px;background:var(--cell);border-radius:999px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--visited);border-radius:999px;transition:width .5s}
+
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:12px}
+.stamp{border:1.5px dashed color-mix(in srgb,var(--visited) 70%,transparent);border-radius:10px;padding:8px 8px 7px;text-align:center;background:color-mix(in srgb,var(--visited) 7%,transparent);cursor:pointer;min-width:0}
+.stamp .cd{font-family:var(--f-mono);font-weight:600;font-size:1.25rem;color:var(--visited);letter-spacing:.06em}
+.stamp .nm{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp .dt{font-family:var(--f-mono);font-size:.68rem;color:var(--muted)}
+.stamp .th{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;margin-bottom:6px;background:var(--cell)}
+.stamp .pc-n{font-family:var(--f-mono);font-size:.66rem;color:var(--visited)}
+.btn-sub{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:9px;font-size:.92rem}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(5,12,18,.55);display:flex;align-items:flex-end;justify-content:center;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+@media(min-width:700px){.modal{align-items:center;padding:24px}}
+.modal-panel{background:var(--panel);color:var(--fg);width:100%;max-width:680px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+@media(min-width:700px){.modal-panel{border-radius:18px;padding:20px}}
+.modal-head{display:flex;align-items:center;gap:12px;position:relative;padding-right:40px}
+.modal-head .flag{font-size:2.2rem;line-height:1}
+.modal-head .x{position:absolute;right:0;top:0;width:36px;height:36px;border:0;background:var(--panel2);border-radius:10px;font-size:1.3rem;color:var(--muted)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.ph{margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.ph .im{aspect-ratio:4/3;background:var(--cell);display:grid;place-items:center;color:var(--muted);font-size:.8rem}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph figcaption{display:flex;gap:6px;padding:8px;align-items:center}
+.ph .cap{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 9px;font-size:.88rem;outline:none}
+.ph .cap:focus{border-color:var(--visited)}
+.ph .phdel{border:0;background:transparent;color:var(--muted);font-size:.8rem;padding:6px;white-space:nowrap}
+.ph .phdel.arm{color:#d24a3c;font-weight:600}
+.addph{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed color-mix(in srgb,var(--visited) 70%,transparent);border-radius:12px;padding:14px;color:var(--visited);font-weight:600;cursor:pointer;position:relative}
+.addph:focus-within{outline:2px solid var(--visited);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.smmsg{margin:0;font-size:.82rem;color:var(--muted)}
+.ph-empty{color:var(--muted);font-size:.88rem;text-align:center;padding:10px}
+.modal-foot{display:flex;gap:8px;flex-wrap:wrap}
+.empty{color:var(--muted);font-size:.88rem;margin-top:8px}
+.row-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.row-h h2{font-family:var(--f-display);font-weight:600;font-size:1.1rem;margin:0}
+details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
+.bk{display:grid;gap:8px;margin-top:10px}
+.bk textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px;font-family:var(--f-mono);font-size:.75rem;resize:vertical}
+.bk .btns{display:flex;gap:8px;flex-wrap:wrap}
+.bk button{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 12px;font-size:.85rem}
+.bk p{margin:0;font-size:.8rem;color:var(--muted)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.85rem}
+
+.view{display:contents}
+.hdr-r{display:flex;gap:8px;flex-wrap:wrap}
+.pcountries{display:flex;gap:8px;flex-wrap:wrap}
+.pc{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 14px}
+.pc .fl{font-size:1.3rem}
+.psel{flex:1 1 100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:1rem;color:var(--fg)}
+.pc small{font-family:var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.pc[aria-pressed="true"]{border-color:var(--visited);box-shadow:inset 0 0 0 1px var(--visited)}
+.pc.soon{opacity:.55;cursor:default}
+.pq{width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);outline:none}
+.pq:focus{border-color:var(--visited)}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:440px;overflow-y:auto}
+.pchip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 11px;font-size:.86rem}
+.pchip.on{background:var(--visited);border-color:var(--visited);color:var(--on-visited);font-weight:600}
+
+.sheet{max-height:calc(100% - 20px);overflow-y:auto}
+.wmapcard{height:clamp(300px,50vh,540px)}
+.pin{fill:var(--panel);stroke:var(--visited);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
+.pin.on{fill:var(--visited);stroke:var(--panel)}
+.pin.sel{stroke:var(--fg);stroke-width:3}
+.pin.dim{opacity:.18;pointer-events:none}
+.wl{fill:var(--land);stroke:var(--stroke);stroke-width:.5;vector-effect:non-scaling-stroke}
+.wmeta{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:.74rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--fg)}
+.pill.lost{border-style:dashed}
+.wdesc{margin:0;font-size:.88rem;line-height:1.6}
+.wloc{font-size:.82rem;color:var(--muted)}
+.wfilters{display:flex;gap:6px;flex-wrap:wrap}
+.wf{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:.84rem}
+.wf[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.wgroup{display:grid;gap:10px}
+.wgroup h3{font-family:var(--f-display);font-weight:600;font-size:1.1rem;margin:8px 0 0;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.wgroup h3 span{font-family:var(--f-mono);font-size:.82rem;color:var(--muted);font-weight:500}
+.wgroup .gnote{margin:-4px 0 0;font-size:.82rem;color:var(--muted)}
+.wcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.wcard.on{border-color:var(--visited);box-shadow:inset 0 0 0 1px var(--visited)}
+.wcard .nm{font-family:var(--f-display);font-weight:600;font-size:1.08rem;line-height:1.25}
+.wcard .en{font-size:.8rem;color:var(--muted)}
+.wfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+.coord{font-family:var(--f-mono);font-size:.72rem;color:var(--muted);background:none;border:0;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
+.wbtn{border:1px solid var(--visited);color:var(--visited);background:transparent;border-radius:999px;padding:5px 12px;font-size:.82rem;font-weight:600;white-space:nowrap}
+.wbtn.on{background:var(--visited);color:var(--on-visited)}
+.wlist{display:grid;gap:14px}
+.notes{display:grid;gap:8px;margin-top:8px;font-size:.84rem;color:var(--muted)}
+.notes b{color:var(--fg);font-weight:600}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <div><h1>เช็กอินรอบโลก</h1><small>ประเทศที่ไปมาแล้ว</small></div>
+    </div>
+    <div class="hdr-r">
+    <div class="seg" role="group" aria-label="หน้า">
+      <button id="tWorld" aria-pressed="true">ประเทศ</button>
+      <button id="tProv" aria-pressed="false">จังหวัด</button>
+      <button id="tWonder" aria-pressed="false">มหัศจรรย์</button>
+    </div>
+    <div class="seg" id="modeSeg" role="group" aria-label="มุมมองแผนที่">
+      <button id="mFlat" aria-pressed="true">แผนที่</button>
+      <button id="mGlobe" aria-pressed="false">ลูกโลก</button>
+    </div>
+    </div>
+  </header>
+
+  <div class="view" id="vWorld">
+  <div class="mapcol">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" placeholder="ค้นหาประเทศ เช่น ญี่ปุ่น, France, IS" aria-label="ค้นหาประเทศ">
+      <div class="results" id="results" hidden></div>
+    </div>
+    <div class="mapcard" id="mapcard">
+      <svg id="map" role="img" aria-label="แผนที่โลก แตะประเทศเพื่อเช็กอิน">
+        <defs><radialGradient id="haloGrad"><stop offset="80%" style="stop-color:var(--halo);stop-opacity:0"/><stop offset="90%" style="stop-color:var(--halo);stop-opacity:1"/><stop offset="100%" style="stop-color:var(--halo);stop-opacity:0"/></radialGradient></defs>
+      </svg>
+      <div class="mapmsg" id="mapmsg">กำลังโหลดแผนที่…</div>
+      <div class="hint" id="hint">แตะประเทศเพื่อเช็กอิน · ลากเพื่อเลื่อน</div>
+      <div class="ctrls">
+        <button id="zIn" aria-label="ซูมเข้า">+</button>
+        <button id="zOut" aria-label="ซูมออก">−</button>
+        <button id="zReset" aria-label="รีเซ็ตมุมมอง">⟲</button>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="sheet" id="sheet" hidden>
+        <button class="x" id="sClose" aria-label="ปิด">×</button>
+        <div class="sheet-top"><span class="flag" id="sFlag"></span><div><div class="s-name" id="sName"></div><div class="s-sub" id="sSub"></div></div></div>
+        <div class="s-row" id="sDateRow"><label for="sDate">วันที่ไป</label><input type="date" id="sDate"></div>
+        <button class="btn-main" id="sBtn">เช็กอิน</button>
+        <button class="btn-sub" id="sPhotos" hidden>รูปและบันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="side">
+    <section class="card">
+      <div class="eyebrow">Passport progress</div>
+      <div class="big"><b id="pct">0</b><span>%</span></div>
+      <div class="big-sub">ไปมาแล้ว <strong id="cnt">0</strong> จาก 195 ประเทศทั่วโลก</div>
+      <div class="cells" id="cells" aria-hidden="true"></div>
+      <div class="kv">
+        <div><b id="land">0%</b><span>พื้นที่ผืนดินโลก</span></div>
+        <div><b id="ncont">0/6</b><span>ทวีป</span></div>
+        <div><b id="terr">0</b><span>ดินแดนอื่น</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row-h"><h2>แยกตามทวีป</h2></div>
+      <div class="conts" id="conts"></div>
+    </section>
+
+    <section class="card">
+      <div class="row-h"><h2>แสตมป์ของฉัน</h2><span class="eyebrow" id="stampN"></span></div>
+      <div class="stamps" id="stamps"></div>
+      <div class="empty" id="stampEmpty">ยังไม่มีแสตมป์ แตะประเทศบนแผนที่หรือค้นหาด้านบนเพื่อเช็กอินประเทศแรก</div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>สำรอง / กู้คืนข้อมูล</summary>
+        <div class="bk">
+          <p>ข้อมูลเก็บไว้ในเบราว์เซอร์เครื่องนี้ คัดลอกโค้ดเก็บไว้ แล้ววางในเครื่องอื่นเพื่อย้ายข้อมูล</p>
+          <textarea id="bkText" aria-label="โค้ดสำรองข้อมูล" placeholder="วางโค้ดสำรองที่นี่"></textarea>
+          <div class="btns"><button id="bkCopy">คัดลอกโค้ด</button><button id="bkLoad">กู้คืนจากโค้ด</button><button id="bkClear">ล้างทั้งหมด</button></div>
+          <div class="confirm" id="clrConfirm" hidden>ลบเช็กอินทั้งหมด? <button id="clrYes">ลบ</button><button id="clrNo">ยกเลิก</button></div>
+          <p id="bkMsg"></p>
+        </div>
+      </details>
+    </section>
+  </aside>
+  </div>
+
+  <div class="view" id="vProv" hidden>
+    <div class="mapcol">
+      <div class="pcountries" id="pCountries"></div>
+      <div class="mapcard" id="pcard">
+        <svg id="pmap" role="img" aria-label="แผนที่จังหวัด แตะจังหวัดเพื่อเช็กอิน"></svg>
+        <div class="mapmsg" id="pmsg">กำลังโหลดแผนที่…</div>
+        <div class="hint">แตะจังหวัดเพื่อเช็กอิน</div>
+        <div class="ctrls">
+          <button id="pzIn" aria-label="ซูมเข้า">+</button>
+          <button id="pzOut" aria-label="ซูมออก">−</button>
+          <button id="pzReset" aria-label="รีเซ็ตมุมมอง">⟲</button>
+        </div>
+        <div class="tip" id="ptip" hidden></div>
+        <div class="sheet" id="psheet" hidden>
+          <button class="x" id="pClose" aria-label="ปิด">×</button>
+          <div class="sheet-top"><span class="flag" id="pFlag"></span><div><div class="s-name" id="pName"></div><div class="s-sub" id="pSub"></div></div></div>
+          <div class="s-row"><label for="pDate" id="pDateL">วันที่ไป</label><input type="date" id="pDate"></div>
+          <button class="btn-main" id="pBtn">เช็กอิน</button>
+          <button class="btn-sub" id="pPhotos" hidden>เพิ่มรูปและบันทึก</button>
+        </div>
+      </div>
+    </div>
+    <aside class="side">
+      <section class="card">
+        <div class="eyebrow" id="pEyebrow"></div>
+        <div class="big"><b id="ppct">0</b><span>%</span></div>
+        <div class="big-sub">ไปมาแล้ว <strong id="pcnt">0</strong> จาก <span id="ptot"></span></div>
+        <div class="cells" id="pcells" aria-hidden="true"></div>
+      </section>
+      <section class="card">
+        <div class="row-h"><h2 id="pListH">รายชื่อ</h2><span class="eyebrow">แตะเพื่อติ๊ก</span></div>
+        <input id="pq" class="pq" type="search" autocomplete="off" placeholder="ค้นหาชื่อ เช่น เชียงใหม่, Osaka" aria-label="ค้นหาจังหวัด">
+        <div class="pchips" id="pchips"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="view" id="vWonder" hidden>
+    <div class="mapcol">
+      <div class="mapcard wmapcard" id="wcard">
+        <svg id="wmap" role="img" aria-label="แผนที่สิ่งมหัศจรรย์ของโลก"></svg>
+        <div class="hint">แตะหมุดเพื่อดูข้อมูล</div>
+        <div class="ctrls">
+          <button id="wzIn" aria-label="ซูมเข้า">+</button>
+          <button id="wzOut" aria-label="ซูมออก">−</button>
+          <button id="wzReset" aria-label="รีเซ็ตมุมมอง">⟲</button>
+        </div>
+        <div class="tip" id="wtip" hidden></div>
+        <div class="sheet" id="wsheet" hidden>
+          <button class="x" id="wClose" aria-label="ปิด">×</button>
+          <div class="sheet-top"><span class="flag" id="wFlag"></span><div><div class="s-name" id="wName"></div><div class="s-sub" id="wSub"></div></div></div>
+          <div class="wmeta" id="wMeta"></div>
+          <div class="wloc" id="wLoc"></div>
+          <p class="wdesc" id="wDesc"></p>
+          <div class="s-row"><label for="wDate" id="wDateL">วันที่ไป</label><input type="date" id="wDate"></div>
+          <button class="btn-main" id="wBtn">เช็กอิน</button>
+        </div>
+      </div>
+      <div class="wfilters" id="wFilters" role="group" aria-label="กรองรายชื่อ"></div>
+      <div class="wlist" id="wList"></div>
+    </div>
+    <aside class="side">
+      <section class="card">
+        <div class="eyebrow">Wonders visited</div>
+        <div class="big"><b id="wpct">0</b><span>%</span></div>
+        <div class="big-sub">ไปมาแล้ว <strong id="wcnt">0</strong> จาก <span id="wtot"></span> แห่ง</div>
+        <div class="conts" id="wLists"></div>
+      </section>
+      <section class="card">
+        <div class="row-h"><h2>ที่มาของแต่ละรายชื่อ</h2></div>
+        <div class="notes" id="wNotes"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="modal" id="stampModal" hidden role="dialog" aria-modal="true" aria-labelledby="smName">
+  <div class="modal-panel">
+    <div class="modal-head"><span class="flag" id="smFlag"></span><div><div class="s-name" id="smName"></div><div class="s-sub" id="smSub"></div></div><button class="x" id="smClose" aria-label="ปิด">×</button></div>
+    <div class="photos" id="smPhotos"></div>
+    <label class="addph" for="smFile">+ เพิ่มรูป<input class="vh" type="file" id="smFile" accept="image/*" multiple></label>
+    <p class="smmsg" id="smMsg"></p>
+    <div class="modal-foot"><button class="btn-sub" id="smMap">ดูบนแผนที่</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+(function(){
+const CONT = [
+ ['as','เอเชีย','AF AM AZ BH BD BT BN KH CN CY GE IN ID IR IQ IL JP JO KZ KW KG LA LB MY MV MN MM NP KP OM PK PS PH QA SA SG KR LK SY TJ TH TL TR TM AE UZ VN YE'],
+ ['eu','ยุโรป','AL AD AT BY BE BA BG HR CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT MD MC ME NL MK NO PL PT RO RU SM RS SK SI ES SE CH UA GB VA'],
+ ['af','แอฟริกา','DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW'],
+ ['na','อเมริกาเหนือ','AG BS BB BZ CA CR CU DM DO SV GD GT HT HN JM MX NI PA KN LC VC TT US'],
+ ['sa','อเมริกาใต้','AR BO BR CL CO EC GY PY PE SR UY VE'],
+ ['oc','โอเชียเนีย','AU FJ KI MH FM NR NZ PW PG WS SB TO TV VU']
+];
+const contOf={}, contTotal={};
+CONT.forEach(([k,,s])=>{const a=s.split(' ');contTotal[k]=a.length;a.forEach(id=>contOf[id]=k)});
+const contName=Object.fromEntries(CONT.map(c=>[c[0],c[1]]));
+
+const KEY='world-checkin.v1';
+let visited={};
+try{visited=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){visited={}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(visited))}catch(e){}}
+
+let dnTh=null,dnEn=null;
+try{dnTh=new Intl.DisplayNames(['th'],{type:'region'});dnEn=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
+const nameOf=(id,fb)=>{try{const n=dnTh&&dnTh.of(id);if(n&&n!==id)return n}catch(e){}return fb||id};
+const enOf=(id,fb)=>{if(fb)return fb;try{const n=dnEn&&dnEn.of(id);if(n&&n!==id)return n}catch(e){}return id};
+const flag=id=>/^[A-Z]{2}$/.test(id)?String.fromCodePoint(...[...id].map(c=>127397+c.charCodeAt(0))):'🏳';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const thDate=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})};
+
+const $=id=>document.getElementById(id);
+const mapcard=$('mapcard'), svgEl=$('map');
+let C={}, list=[], features=[], totalArea=1, selId=null, mode='flat';
+
+// ---------- load geodata ----------
+// plain ES module (export default GeoJSON), loaded as a script from the CDN
+const GEO_URLS=[
+ 'https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.3/worldLow.js',
+ 'https://unpkg.com/@amcharts/amcharts5-geodata@5.1.3/worldLow.js',
+ 'https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.0/worldLow.js'
+];
+async function loadGeo(){
+  for(const u of GEO_URLS){
+    try{const m=await import(u);const g=m&&(m.default||m);if(g&&g.features&&g.features.length)return g}catch(e){}
+  }
+  throw new Error('geo');
+}
+
+// country list exists before the map loads, so search always works
+function buildBase(){
+  Object.keys(contOf).concat(Object.keys(visited)).forEach(id=>{
+    if(!C[id])C[id]={id,th:nameOf(id),en:enOf(id),cont:contOf[id]||null,f:null,area:0};
+  });
+  refreshList();
+}
+function refreshList(){
+  list=Object.values(C).sort((a,b)=>a.th.localeCompare(b.th,'th'));
+  list.forEach(c=>{c.key=(c.th+'|'+c.en+'|'+c.id).toLowerCase().replace(/\s+/g,'')});
+}
+
+function rewind(f){
+  const g=f.geometry; if(!g)return f;
+  const fix=poly=>{const t={type:'Polygon',coordinates:poly};return d3.geoArea(t)>2*Math.PI?poly.map(r=>r.slice().reverse()):poly};
+  if(g.type==='Polygon')g.coordinates=fix(g.coordinates);
+  else if(g.type==='MultiPolygon')g.coordinates=g.coordinates.map(fix);
+  return f;
+}
+
+function buildIndex(geo){
+  features=geo.features.filter(f=>f.geometry&&f.properties&&f.properties.id).map(rewind);
+  features.forEach(f=>{
+    const id=f.properties.id; f.id=id;
+    const area=d3.geoArea(f);
+    f.tiny=area<3e-4;
+    f.cen=d3.geoCentroid(f);
+    const prev=C[id];
+    C[id]={id,th:nameOf(id,f.properties.name),en:enOf(id,f.properties.name),cont:contOf[id]||null,f,area};
+    if(prev&&prev.th!==prev.id)C[id].th=prev.th;
+  });
+  totalArea=features.reduce((s,f)=>s+C[f.id].area,0)||1;
+  refreshList();
+  mapReady=true;
+}
+let mapReady=false;
+
+// ---------- map ----------
+const svg=d3.select(svgEl);
+const gRoot=svg.append('g');
+const haloC=gRoot.append('circle').attr('class','halo');
+const sphereP=gRoot.append('path').attr('class','sphere');
+const gratP=gRoot.append('path').attr('class','grat');
+const gC=gRoot.append('g');
+const gD=gRoot.append('g');
+const graticule=d3.geoGraticule10();
+let W=1000,H=600,proj,path,baseScale=1,rot=[-100,-12],curK=1,prevT=d3.zoomIdentity,resetting=false,spin=null,cPaths,dots;
+
+const zoom=d3.zoom().clickDistance(6).on('start',e=>{if(e.sourceEvent)stopSpin()}).on('zoom',onZoom);
+
+function sizeView(){
+  const r=mapcard.getBoundingClientRect();
+  W=1000;H=Math.round(1000*(r.height/Math.max(1,r.width)));
+  svg.attr('viewBox',`0 0 ${W} ${H}`).attr('preserveAspectRatio','xMidYMid meet');
+}
+function setupProjection(){
+  sizeView();
+  if(mode==='flat'){
+    proj=d3.geoNaturalEarth1().rotate([0,0]);
+    proj.fitWidth(W-12,{type:'Sphere'});
+    let b=d3.geoPath(proj).bounds({type:'Sphere'});
+    const mh=b[1][1]-b[0][1];
+    if(mh<H*0.92){ // tall screen: scale map up to fill height, pan sideways
+      proj.scale(proj.scale()*(H*0.92)/mh);
+    }
+    proj.translate([W/2,H/2]);
+    path=d3.geoPath(proj);
+    b=path.bounds({type:'Sphere'});
+    zoom.scaleExtent([1,14]).translateExtent([[Math.min(b[0][0]-10,0),Math.min(b[0][1]-10,0)],[Math.max(b[1][0]+10,W),Math.max(b[1][1]+10,H)]]);
+  }else{
+    const R=Math.min(W,H)/2-22;
+    proj=d3.geoOrthographic().scale(R).translate([W/2,H/2]).rotate(rot).clipAngle(90);
+    baseScale=R; path=d3.geoPath(proj);
+    zoom.scaleExtent([1,8]).translateExtent([[-Infinity,-Infinity],[Infinity,Infinity]]);
+  }
+}
+function drawStatic(){
+  cPaths=gC.selectAll('path').data(features,d=>d.id).join('path').attr('class','c')
+    .on('click',(e,d)=>{e.stopPropagation();select(d.id,false)})
+    .on('pointermove',(e,d)=>showTip(e,d.id)).on('pointerleave',hideTip);
+  dots=gD.selectAll('circle').data(features.filter(f=>f.tiny),d=>d.id).join('circle').attr('class','dot')
+    .on('click',(e,d)=>{e.stopPropagation();select(d.id,false)})
+    .on('pointermove',(e,d)=>showTip(e,d.id)).on('pointerleave',hideTip);
+  paintState();
+}
+function render(){
+  if(mode==='globe'){haloC.attr('cx',W/2).attr('cy',H/2).attr('r',proj.scale()*1.12).attr('display',null)}else haloC.attr('display','none')
+  sphereP.attr('d',path({type:'Sphere'}));
+  gratP.attr('d',path(graticule));
+  cPaths.attr('d',d=>path(d)||'');
+  const center=mode==='globe'?[-rot[0],-rot[1]]:null;
+  dots.each(function(d){
+    const vis=!center||d3.geoDistance(d.cen,center)<Math.PI/2-0.02;
+    const p=vis?proj(d.cen):null;
+    const el=d3.select(this);
+    if(!p){el.attr('display','none');return}
+    el.attr('display',null).attr('cx',p[0]).attr('cy',p[1]).attr('r',(mode==='flat'?5/curK:5.5));
+  });
+}
+function paintState(){
+  if(!cPaths)return;
+  cPaths.classed('on',d=>!!visited[d.id]).classed('sel',d=>d.id===selId);
+  dots.classed('on',d=>!!visited[d.id]).classed('sel',d=>d.id===selId);
+  if(selId){cPaths.filter(d=>d.id===selId).raise();}
+}
+function onZoom(e){
+  const t=e.transform;
+  if(resetting){prevT=t;return}
+  if(mode==='flat'){
+    curK=t.k; gRoot.attr('transform',t);
+    dots.attr('r',5/t.k);
+  }else{
+    if(Math.abs(t.k-prevT.k)<1e-6){
+      const s=57.2958/(baseScale*t.k);
+      rot=[rot[0]+(t.x-prevT.x)*s, Math.max(-85,Math.min(85,rot[1]-(t.y-prevT.y)*s))];
+    }
+    proj.scale(baseScale*t.k).rotate(rot); render();
+  }
+  prevT=t;
+}
+function resetView(){
+  resetting=true; svg.call(zoom.transform,d3.zoomIdentity); resetting=false;
+  gRoot.attr('transform',null); curK=1; prevT=d3.zoomIdentity;
+  setupProjection(); render();
+  if(mode==='flat'){const p=proj([100,15]);svg.call(zoom.translateTo,p[0],H/2)}
+}
+function setMode(m){
+  if(m===mode)return; mode=m; stopSpin();
+  $('mFlat').setAttribute('aria-pressed',m==='flat');$('mGlobe').setAttribute('aria-pressed',m==='globe');
+  $('hint').textContent=m==='flat'?'แตะประเทศเพื่อเช็กอิน · ลากเพื่อเลื่อน':'ลากเพื่อหมุนลูกโลก · แตะประเทศเพื่อเช็กอิน';
+  resetView();
+  if(m==='globe')startSpin();
+  if(selId)flyTo(selId);
+}
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startSpin(){if(reduce||selId)return;stopSpin();spin=d3.timer(()=>{rot=[rot[0]+0.12,rot[1]];proj.rotate(rot);render()})}
+function stopSpin(){if(spin){spin.stop();spin=null}}
+
+function flyTo(id){
+  const c=C[id]; if(!c||!c.f)return; stopSpin();
+  if(mode==='flat'){
+    const [[x0,y0],[x1,y1]]=path.bounds(c.f);
+    const dx=Math.max(x1-x0,1),dy=Math.max(y1-y0,1);
+    let k=Math.max(1,Math.min(8,0.55/Math.max(dx/W,dy/H)));
+    if(dx>W*0.6)k=Math.max(1,curK); // spans antimeridian (e.g. Russia, Fiji)
+    const cp=dx>W*0.6?proj(c.f.cen):[(x0+x1)/2,(y0+y1)/2];
+    svg.transition().duration(reduce?0:750).call(zoom.transform,d3.zoomIdentity.translate(W/2,H*0.38).scale(k).translate(-cp[0],-cp[1]));
+  }else{
+    const r0=rot.slice(); let tx=-c.f.cen[0],ty=-c.f.cen[1]+ (H>W? 12:6);
+    while(tx-r0[0]>180)tx-=360; while(tx-r0[0]<-180)tx+=360;
+    const it=d3.interpolate(r0,[tx,Math.max(-85,Math.min(85,ty))]);
+    d3.transition().duration(reduce?0:900).tween('r',()=>t=>{rot=it(t);proj.rotate(rot);render()});
+  }
+}
+
+// tooltip (mouse only)
+const tip=$('tip');
+function showTip(e,id){
+  if(e.pointerType&&e.pointerType!=='mouse')return;
+  const r=mapcard.getBoundingClientRect();
+  tip.textContent=C[id].th+(visited[id]?' ✓':'');tip.hidden=false;
+  tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';
+}
+function hideTip(){tip.hidden=true}
+
+// ---------- selection sheet ----------
+function select(id,fly=true){
+  selId=id; stopSpin(); hideTip();
+  const c=C[id];
+  $('sFlag').textContent=flag(id);
+  $('sName').textContent=c.th;
+  $('sSub').textContent=c.en+' · '+(c.cont?contName[c.cont]:'ดินแดน / เขตปกครอง')+(c.f||!mapReady?'':' · ประเทศเล็ก ไม่มีบนแผนที่');
+  updateSheet();
+  $('sheet').hidden=false;
+  paintState();
+  if(fly)flyTo(id);
+}
+function updateSheet(){
+  if(!selId)return;
+  const v=visited[selId];
+  $('sDate').value=v?(v.date||''):today();
+  $('sBtn').textContent=v?'ยกเลิกเช็กอิน':'เช็กอิน ✓';
+  $('sBtn').classList.toggle('undo',!!v);
+  $('sPhotos').hidden=!v; $('sPhotos').textContent=(photos[selId]||[]).length?`รูปและบันทึก (${photos[selId].length})`:'เพิ่มรูปและบันทึก';
+  $('sDateRow').querySelector('label').textContent=v?'ไปเมื่อ':'วันที่ไป';
+}
+function toggle(id,date){
+  if(visited[id])delete visited[id];
+  else visited[id]={date:date||today(),t:Date.now()};
+  save(); paintState(); updateSheet(); updateStats(); renderResults();
+}
+$('sBtn').onclick=()=>toggle(selId,$('sDate').value);
+$('sDate').onchange=()=>{if(selId&&visited[selId]){visited[selId].date=$('sDate').value;save();updateStats()}};
+$('sClose').onclick=()=>{selId=null;$('sheet').hidden=true;paintState()};
+
+// ---------- stats ----------
+function updateStats(){
+  const ids=Object.keys(visited);
+  const un=ids.filter(id=>contOf[id]);
+  const pct=un.length/195*100;
+  $('pct').textContent=pct===0?'0':pct<10?pct.toFixed(1):pct.toFixed(1).replace(/\.0$/,'');
+  $('cnt').textContent=un.length;
+  const land=ids.reduce((s,id)=>s+(C[id]?C[id].area:0),0)/totalArea*100;
+  $('land').textContent=(land<10?land.toFixed(1):Math.round(land))+'%';
+  const per={};un.forEach(id=>{per[contOf[id]]=(per[contOf[id]]||0)+1});
+  $('ncont').textContent=Object.keys(per).length+'/6';
+  $('terr').textContent=ids.length-un.length;
+  // 195 cells
+  const cells=$('cells'); if(!cells.children.length){for(let i=0;i<195;i++)cells.appendChild(document.createElement('i'))}
+  [...cells.children].forEach((el,i)=>el.classList.toggle('on',i<un.length));
+  // continents
+  $('conts').innerHTML=CONT.map(([k,n,ids])=>{const v=per[k]||0,t=contTotal[k];
+    const items=ids.split(' ').map(id=>C[id]).filter(Boolean).sort((a,b)=>a.th.localeCompare(b.th,'th'));
+    return `<details class="cdrop" data-k="${k}"${openConts.has(k)?' open':''}><summary><div class="cont-h"><b>${n}</b><span>${v}/${t} · ${Math.round(v/t*100)}%</span></div><div class="bar"><i style="width:${(v/t*100).toFixed(1)}%"></i></div></summary>
+      <div class="pchips">${items.map(c=>`<button class="pchip${visited[c.id]?' on':''}" data-cid="${c.id}" title="${esc(c.en)}">${flag(c.id)} ${esc(c.th)}</button>`).join('')}</div>
+      <div class="cmore">แตะเพื่อติ๊ก · กดชื่อทวีปเพื่อพับ</div></details>`}).join('');
+  // stamps
+  const sorted=ids.map(id=>({id,...visited[id]})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.t||0)-(a.t||0));
+  $('stampN').textContent=sorted.length?sorted.length+' ใบ':'';
+  $('stampEmpty').hidden=sorted.length>0;
+  $('stamps').innerHTML=sorted.map(s=>{
+    let h=0;for(const ch of s.id)h=(h*31+ch.charCodeAt(0))%997;const rot=((h%7)-3)*0.8;
+    const c=C[s.id];
+    const ph=photos[s.id]||[];
+    return `<button class="stamp" data-id="${s.id}" style="transform:rotate(${rot}deg)" title="${esc(c.en)}">${ph.length?`<img class="th" alt="" data-ph="${s.id}">`:''}<div class="cd">${s.id}</div><div class="nm">${flag(s.id)} ${esc(c.th)}</div><div class="dt">${thDate(s.date)}</div>${ph.length?`<div class="pc-n">${ph.length} รูป</div>`:''}</button>`}).join('');
+  $('stamps').querySelectorAll('img[data-ph]').forEach(async im=>{const u=await photoUrl((photos[im.dataset.ph]||[])[0]);if(u)im.src=u;else im.remove()});
+}
+const openConts=new Set();
+$('conts').addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('cdrop')){d.open?openConts.add(d.dataset.k):openConts.delete(d.dataset.k)}},true);
+$('conts').addEventListener('click',e=>{const b=e.target.closest('[data-cid]');if(!b)return;const id=b.dataset.cid;toggle(id);if(selId===id)updateSheet()});
+$('stamps').addEventListener('click',e=>{const b=e.target.closest('.stamp');if(b)openStamp(b.dataset.id)});
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+// ---------- search ----------
+const q=$('q'),resBox=$('results');
+let resItems=[],activeIdx=-1;
+function search(term){
+  term=term.toLowerCase().replace(/\s+/g,''); if(!term)return[];
+  const sc=c=>{const th=c.th.toLowerCase().replace(/\s+/g,''),en=c.en.toLowerCase().replace(/\s+/g,''),id=c.id.toLowerCase();
+    if(id===term||th===term||en===term)return 0; if(th.startsWith(term)||en.startsWith(term))return 1; if(c.key.includes(term))return 2; return 9};
+  return list.map(c=>[sc(c),c]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8).map(x=>x[1]);
+}
+function renderResults(){
+  if(document.activeElement!==q||!q.value.trim()){resBox.hidden=true;return}
+  resItems=search(q.value);
+  if(!resItems.length){resBox.innerHTML='<div class="res-empty">ไม่พบประเทศนี้ ลองพิมพ์ภาษาไทย อังกฤษ หรือรหัส 2 ตัว</div>';resBox.hidden=false;return}
+  resBox.innerHTML=resItems.map((c,i)=>`<div class="res${i===activeIdx?' active':''}" data-id="${c.id}"><span class="fl">${flag(c.id)}</span><span class="nm"><b>${esc(c.th)}</b><span>${esc(c.en)}${c.cont?'':' · ดินแดน'}</span></span><button class="tg${visited[c.id]?' on':''}" data-tg="${c.id}">${visited[c.id]?'ไปแล้ว ✓':'เช็กอิน'}</button></div>`).join('');
+  resBox.hidden=false;
+}
+q.addEventListener('input',()=>{activeIdx=-1;renderResults()});
+q.addEventListener('focus',renderResults);
+q.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){activeIdx=Math.min(resItems.length-1,activeIdx+1);renderResults();e.preventDefault()}
+  else if(e.key==='ArrowUp'){activeIdx=Math.max(0,activeIdx-1);renderResults();e.preventDefault()}
+  else if(e.key==='Enter'){const c=resItems[Math.max(0,activeIdx)];if(c){select(c.id);q.blur();resBox.hidden=true}}
+  else if(e.key==='Escape'){q.blur();resBox.hidden=true}
+});
+resBox.addEventListener('pointerdown',e=>e.preventDefault()); // keep focus
+resBox.addEventListener('click',e=>{
+  const tg=e.target.closest('[data-tg]');
+  if(tg){const id=tg.dataset.tg;toggle(id);if(selId===id)updateSheet();return}
+  const r=e.target.closest('.res');if(r){select(r.dataset.id);q.blur();resBox.hidden=true}
+});
+q.addEventListener('blur',()=>setTimeout(()=>{resBox.hidden=true},120));
+
+// ---------- controls ----------
+$('mFlat').onclick=()=>setMode('flat');
+$('mGlobe').onclick=()=>setMode('globe');
+$('zIn').onclick=()=>{stopSpin();svg.transition().duration(300).call(zoom.scaleBy,1.6)};
+$('zOut').onclick=()=>{svg.transition().duration(300).call(zoom.scaleBy,1/1.6)};
+$('zReset').onclick=()=>{resetView();if(mode==='globe')startSpin()};
+
+// ---------- backup ----------
+$('bkCopy').onclick=()=>{
+  const code=JSON.stringify({c:visited,p:pvis,w:wvis,ph:photosForBackup()}); $('bkText').value=code;
+  const done=()=>{$('bkMsg').textContent='คัดลอกแล้ว '+Object.keys(visited).length+' ประเทศ'};
+  try{navigator.clipboard.writeText(code).then(done,()=>{$('bkText').select();$('bkMsg').textContent='เลือกโค้ดไว้แล้ว กดคัดลอกเองได้เลย'})}catch(e){$('bkText').select()}
+};
+$('bkLoad').onclick=()=>{
+  try{const o=JSON.parse($('bkText').value);if(!o||typeof o!=='object'||Array.isArray(o))throw 0;
+    const oc=(o.c||o.p||o.w||o.ph)?(o.c||{}):o;
+    const clean={};Object.keys(oc).forEach(id=>{if(C[id])clean[id]={date:(oc[id]&&oc[id].date)||today(),t:(oc[id]&&oc[id].t)||Date.now()}});
+    if(o.p&&typeof o.p==='object'){pvis=o.p;psave();}
+    if(o.w&&typeof o.w==='object'){wvis=o.w;wsave();wRefresh();}
+    if(o.ph&&typeof o.ph==='object'){Object.entries(o.ph).forEach(([cid,arr])=>{if(!Array.isArray(arr))return;const cur=photos[cid]||(photos[cid]=[]);arr.forEach(x=>{if(x&&x.a&&!cur.some(y=>y.a===x.a))cur.push({a:String(x.a),cap:String(x.cap||''),t:x.t||Date.now()})})});phsave();}
+    visited=clean;save();paintState();updateStats();updateSheet();pRefresh();$('bkMsg').textContent='กู้คืนแล้ว '+Object.keys(clean).length+' ประเทศ';
+  }catch(e){$('bkMsg').textContent='โค้ดไม่ถูกต้อง คัดลอกโค้ดจากปุ่ม “คัดลอกโค้ด” มาวางทั้งหมด'}
+};
+$('bkClear').onclick=()=>{$('clrConfirm').hidden=false};
+$('clrNo').onclick=()=>{$('clrConfirm').hidden=true};
+$('clrYes').onclick=()=>{visited={};pvis={};psave();pRefresh();wvis={};wsave();wRefresh();save();paintState();updateStats();updateSheet();$('clrConfirm').hidden=true;$('bkMsg').textContent='ล้างข้อมูลแล้ว'};
+
+
+// ---------- provinces ----------
+const TH_P=`10:กรุงเทพมหานคร:Bangkok|11:สมุทรปราการ:Samut Prakan|12:นนทบุรี:Nonthaburi|13:ปทุมธานี:Pathum Thani|14:พระนครศรีอยุธยา:Phra Nakhon Si Ayutthaya|15:อ่างทอง:Ang Thong|16:ลพบุรี:Lopburi|17:สิงห์บุรี:Sing Buri|18:ชัยนาท:Chai Nat|19:สระบุรี:Saraburi|20:ชลบุรี:Chonburi|21:ระยอง:Rayong|22:จันทบุรี:Chanthaburi|23:ตราด:Trat|24:ฉะเชิงเทรา:Chachoengsao|25:ปราจีนบุรี:Prachinburi|26:นครนายก:Nakhon Nayok|27:สระแก้ว:Sa Kaeo|30:นครราชสีมา:Nakhon Ratchasima|31:บุรีรัมย์:Buriram|32:สุรินทร์:Surin|33:ศรีสะเกษ:Sisaket|34:อุบลราชธานี:Ubon Ratchathani|35:ยโสธร:Yasothon|36:ชัยภูมิ:Chaiyaphum|37:อำนาจเจริญ:Amnat Charoen|38:บึงกาฬ:Bueng Kan|39:หนองบัวลำภู:Nong Bua Lamphu|40:ขอนแก่น:Khon Kaen|41:อุดรธานี:Udon Thani|42:เลย:Loei|43:หนองคาย:Nong Khai|44:มหาสารคาม:Maha Sarakham|45:ร้อยเอ็ด:Roi Et|46:กาฬสินธุ์:Kalasin|47:สกลนคร:Sakon Nakhon|48:นครพนม:Nakhon Phanom|49:มุกดาหาร:Mukdahan|50:เชียงใหม่:Chiang Mai|51:ลำพูน:Lamphun|52:ลำปาง:Lampang|53:อุตรดิตถ์:Uttaradit|54:แพร่:Phrae|55:น่าน:Nan|56:พะเยา:Phayao|57:เชียงราย:Chiang Rai|58:แม่ฮ่องสอน:Mae Hong Son|60:นครสวรรค์:Nakhon Sawan|61:อุทัยธานี:Uthai Thani|62:กำแพงเพชร:Kamphaeng Phet|63:ตาก:Tak|64:สุโขทัย:Sukhothai|65:พิษณุโลก:Phitsanulok|66:พิจิตร:Phichit|67:เพชรบูรณ์:Phetchabun|70:ราชบุรี:Ratchaburi|71:กาญจนบุรี:Kanchanaburi|72:สุพรรณบุรี:Suphanburi|73:นครปฐม:Nakhon Pathom|74:สมุทรสาคร:Samut Sakhon|75:สมุทรสงคราม:Samut Songkhram|76:เพชรบุรี:Phetchaburi|77:ประจวบคีรีขันธ์:Prachuap Khiri Khan|80:นครศรีธรรมราช:Nakhon Si Thammarat|81:กระบี่:Krabi|82:พังงา:Phang Nga|83:ภูเก็ต:Phuket|84:สุราษฎร์ธานี:Surat Thani|85:ระนอง:Ranong|86:ชุมพร:Chumphon|90:สงขลา:Songkhla|91:สตูล:Satun|92:ตรัง:Trang|93:พัทลุง:Phatthalung|94:ปัตตานี:Pattani|95:ยะลา:Yala|96:นราธิวาส:Narathiwat`;
+const CA_P=`AB:อัลเบอร์ตา:Alberta|BC:บริติชโคลัมเบีย:British Columbia|MB:แมนิโทบา:Manitoba|NB:นิวบรันสวิก:New Brunswick|NL:นิวฟันด์แลนด์และแลบราดอร์:Newfoundland and Labrador|NS:โนวาสโกเชีย:Nova Scotia|NT:นอร์ทเวสต์เทร์ริทอรีส์:Northwest Territories|NU:นูนาวุต:Nunavut|ON:ออนแทรีโอ:Ontario|PE:เกาะปรินซ์เอดเวิร์ด:Prince Edward Island|QC:ควิเบก:Quebec|SK:ซัสแคตเชวัน:Saskatchewan|YT:ยูคอน:Yukon`;
+const parseP=(cc,s)=>Object.fromEntries(s.split('|').map(x=>{const [c,th,en]=x.split(':');return [cc+'-'+c,{th,en}]}));
+const PDEF={
+  TH:{file:'thailandLow',unit:'จังหวัด',names:parseP('TH',TH_P),mk:()=>d3.geoMercator()},
+  CA:{file:'canadaLow',unit:'จังหวัดและเขตปกครอง',names:parseP('CA',CA_P),mk:()=>d3.geoConicConformal().rotate([96,0]).parallels([49,77])}
+};
+const PGROUPS=CONT.map(c=>[c[0],c[1]]);
+const PALL=[];
+PGROUPS.forEach(g=>{const ids=g[2]||CONT.find(c=>c[0]===g[0])[2].split(' ');g.ids=ids;PALL.push(...ids)});
+Object.assign(PDEF,{
+  US:{unit:'รัฐ',names:null,mk:()=>d3.geoAlbersUsa()},
+  RU:{unit:'เขตการปกครอง',names:null,mk:()=>d3.geoConicConformal().rotate([-100,0]).parallels([50,70])},
+  JP:{unit:'จังหวัด',names:null},
+  AU:{unit:'รัฐและดินแดน',names:null},
+  IN:{unit:'รัฐและดินแดนสหภาพ',names:null},
+  DE:{unit:'รัฐ',names:null},
+  MX:{unit:'รัฐ',names:null},
+  BR:{unit:'รัฐ',names:null}
+});
+const P=cc=>PDEF[cc]||(PDEF[cc]={unit:'เขตการปกครอง',names:null});
+const PKEY='world-checkin.prov.v1';
+let pvis={}; try{pvis=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){pvis={}}
+function psave(){try{localStorage.setItem(PKEY,JSON.stringify(pvis))}catch(e){}}
+let pCur='TH', pSel=null, pW=1000, pH=600, pProj=null, pPath=null, pPaths=null, pzK=1;
+try{const pc=localStorage.getItem('world-checkin.provCountry');if(pc&&PALL.includes(pc))pCur=pc}catch(e){}
+const pGeo={};
+const pv=cc=>pvis[cc]||(pvis[cc]={});
+const pvCount=cc=>{const n=P(cc).names;return Object.keys(pvis[cc]||{}).filter(id=>!n||n[id]).length};
+const pTotal=cc=>{const n=P(cc).names;return n?Object.keys(n).length:null};
+const psvg=d3.select('#pmap'), pgRoot=psvg.append('g'), pgC=pgRoot.append('g');
+const pzoom=d3.zoom().scaleExtent([1,20]).clickDistance(6).on('zoom',e=>{pgRoot.attr('transform',e.transform);pzK=e.transform.k});
+psvg.call(pzoom).on('dblclick.zoom',null);
+const normN=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
+
+const GD=['https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.3/','https://unpkg.com/@amcharts/amcharts5-geodata@5.1.3/','https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.0/'];
+async function importFirst(path){for(const base of GD){try{const m=await import(base+path);const g=m&&(m.default||m);if(g)return g}catch(e){}}return null}
+let mapIndex=null;
+async function getMapIndex(){if(mapIndex)return mapIndex;mapIndex=(await importFirst('data/countries2.js'))||{};return mapIndex}
+const FILE_GUESS={MM:'myanmarLow',TR:'turkeyLow',KR:'southKoreaLow',KP:'northKoreaLow',AE:'unitedArabEmiratesLow',PS:'palestineLow',TL:'timorLesteLow eastTimorLow',BN:'bruneiDarussalamLow',LA:'laosLow',SY:'syriaLow',IR:'iranLow',VN:'vietnamLow',
+ US:'usaLow',GB:'ukLow unitedKingdomLow',RU:'russiaLow',CD:'democraticRepublicOfCongoLow congoDRLow',CG:'congoLow',CI:'cotedIvoireLow ivoryCoastLow',CZ:'czechiaLow czechRepublicLow',MK:'northMacedoniaLow macedoniaLow',BA:'bosniaHerzegovinaLow bosniaAndHerzegovinaLow',SZ:'eswatiniLow swazilandLow',CV:'capeVerdeLow caboVerdeLow',VA:'vaticanCityLow',FM:'micronesiaLow',DO:'dominicanRepublicLow',KN:'saintKittsAndNevisLow',VC:'saintVincentAndTheGrenadinesLow',LC:'saintLuciaLow',AG:'antiguaAndBarbudaLow',TT:'trinidadAndTobagoLow',GQ:'equatorialGuineaLow',GW:'guineaBissauLow',ST:'saoTomeAndPrincipeLow',CF:'centralAfricanRepublicLow',SS:'southSudanLow',MD:'moldovaLow',BO:'boliviaLow',VE:'venezuelaLow',TZ:'tanzaniaLow',PG:'papuaNewGuineaLow',SB:'solomonIslandsLow',MH:'marshallIslandsLow',NZ:'newZealandLow'};
+async function mapFiles(cc){
+  if(PDEF[cc]&&PDEF[cc].file)return [PDEF[cc].file];
+  const out=[], idx=await getMapIndex(), e=idx[cc];
+  if(e&&Array.isArray(e.maps)){const lows=e.maps.filter(m=>/Low$/.test(m));out.push(...(lows.length?lows:e.maps))}
+  if(FILE_GUESS[cc])out.push(...FILE_GUESS[cc].split(' '));
+  const en=(C[cc]&&C[cc].en)||'';
+  const camel=en.replace(/\(.*?\)/g,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z ]/g,'').trim().split(/\s+/).map((w,i)=>i?w[0].toUpperCase()+w.slice(1).toLowerCase():w.toLowerCase()).join('');
+  if(camel)out.push(camel+'Low');
+  return [...new Set(out)];
+}
+async function loadProv(cc){
+  if(pGeo[cc])return pGeo[cc];
+  let g=null;
+  for(const f of await mapFiles(cc)){g=await importFirst(f+'.js');if(g&&g.features&&g.features.length)break;g=null}
+  if(!g)throw new Error('prov');
+  const def=P(cc), table=def.names;
+  const byEn=table?Object.entries(table).map(([id,n])=>[id,normN(n.en)]):[];
+  const feats=g.features.filter(x=>x.geometry&&x.properties).map(rewind);
+  feats.forEach((x,i)=>{
+    let id=x.properties.id||(cc+'-'+i);
+    if(table&&!table[id]){
+      const nn=normN(x.properties.name);
+      const hit=byEn.find(([,e])=>e===nn)||byEn.find(([,e])=>nn&&(nn.includes(e)||e.includes(nn)));
+      if(hit)id=hit[0];
+    }
+    x.id=id; x.nm=x.properties.name||id;
+  });
+  if(!table){
+    const n={}; feats.forEach(x=>{if(!n[x.id])n[x.id]={th:x.nm,en:x.nm}}); def.names=n;
+  }
+  pGeo[cc]={features:feats};
+  return pGeo[cc];
+}
+const pThName=(id,fb)=>{const n=P(pCur).names;return n&&n[id]?n[id].th:(fb||id)};
+const pEnName=(id,fb)=>{const n=P(pCur).names;return n&&n[id]?n[id].en:(fb||'')};
+
+function renderPCountries(){
+  const label=cc=>{const c=C[cc];const n=pvCount(cc),t=pTotal(cc);return `${flag(cc)} ${c?c.th:cc}${n?` (${n}${t?'/'+t:''})`:''}`};
+  const sel=`<select id="pSelC" class="psel" aria-label="เลือกประเทศ">${PGROUPS.map(g=>`<optgroup label="${g[1]}">${g.ids.slice().sort((a,b)=>(C[a]?C[a].th:a).localeCompare(C[b]?C[b].th:b,'th')).map(cc=>`<option value="${cc}"${cc===pCur?' selected':''}>${label(cc)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const quick=[...new Set(['TH',pCur,...PALL.filter(cc=>pvCount(cc)>0)])];
+  $('pCountries').innerHTML=sel+quick.map(cc=>`<button class="pc" data-cc="${cc}" aria-pressed="${cc===pCur}"><span class="fl">${flag(cc)}</span>${C[cc]?C[cc].th:cc}<small>${pvCount(cc)}${pTotal(cc)?'/'+pTotal(cc):''}</small></button>`).join('');
+}
+$('pCountries').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b&&b.dataset.cc!==pCur)pShow(b.dataset.cc)});
+$('pCountries').addEventListener('change',e=>{if(e.target.id==='pSelC'&&e.target.value!==pCur)pShow(e.target.value)});
+
+async function pShow(cc){
+  pCur=cc; pSel=null; $('psheet').hidden=true;
+  try{localStorage.setItem('world-checkin.provCountry',cc)}catch(e){}
+  $('pq').value='';
+  renderPCountries(); pRenderSide();
+  pgC.selectAll('*').remove(); pPaths=null;
+  $('pmsg').hidden=false; $('pmsg').textContent='กำลังโหลดแผนที่…';
+  try{
+    const g=await loadProv(cc); if(cc!==pCur)return;
+    $('pmsg').hidden=true;
+    pPaths=pgC.selectAll('path').data(g.features).join('path').attr('class','c')
+      .on('click',(e,d)=>{e.stopPropagation();const n=P(pCur).names;if(n&&n[d.id])pSelect(d.id,false)})
+      .on('pointermove',(e,d)=>pTip(e,d)).on('pointerleave',()=>{$('ptip').hidden=true});
+    pLayout(); pPaint(); pRenderSide(); renderPCountries();
+  }catch(e){
+    if(cc!==pCur)return;
+    $('pmsg').textContent=P(cc).names?'โหลดแผนที่ไม่สำเร็จ ยังติ๊กจากรายชื่อด้านข้างได้ ลองรีเฟรชอีกครั้ง':'ยังไม่มีแผนที่เขตการปกครองของประเทศนี้';
+    pRenderSide();
+  }
+}
+function pLayout(){
+  if(!pPaths)return;
+  const r=$('pcard').getBoundingClientRect(); if(!r.width)return;
+  pW=1000; pH=Math.round(1000*r.height/r.width);
+  psvg.attr('viewBox',`0 0 ${pW} ${pH}`).attr('preserveAspectRatio','xMidYMid meet');
+  const g=pGeo[pCur];
+  const fc={type:'FeatureCollection',features:g.features}, mk=P(pCur).mk;
+  pProj=(mk?mk():d3.geoMercator().rotate([-d3.geoCentroid(fc)[0],0])).fitExtent([[24,24],[pW-24,pH-24]],fc);
+  pPath=d3.geoPath(pProj);
+  pPaths.attr('d',d=>pPath(d)||'');
+  pzoom.translateExtent([[0,0],[pW,pH]]);
+  psvg.call(pzoom.transform,d3.zoomIdentity);
+}
+function pPaint(){
+  if(!pPaths)return;
+  const v=pvis[pCur]||{};
+  pPaths.classed('on',d=>!!v[d.id]).classed('sel',d=>d.id===pSel);
+  if(pSel)pPaths.filter(d=>d.id===pSel).raise();
+}
+function pTip(e,d){
+  if(e.pointerType&&e.pointerType!=='mouse')return;
+  const r=$('pcard').getBoundingClientRect(),t=$('ptip');
+  t.textContent=pThName(d.id,d.nm)+((pvis[pCur]||{})[d.id]?' ✓':''); t.hidden=false;
+  t.style.left=(e.clientX-r.left)+'px'; t.style.top=(e.clientY-r.top)+'px';
+}
+function pSelect(id,fly=true){
+  pSel=id; $('ptip').hidden=true;
+  $('pFlag').textContent=flag(pCur);
+  const th=pThName(id), en=pEnName(id);
+  $('pName').textContent=th;
+  $('pSub').textContent=(en&&en!==th?en+' · ':'')+(C[pCur]?C[pCur].th:pCur);
+  pUpdateSheet(); $('psheet').hidden=false; pPaint();
+  if(fly&&pPaths){
+    const f=pGeo[pCur].features.filter(x=>x.id===id);
+    if(f.length){
+      const [[x0,y0],[x1,y1]]=pPath.bounds({type:'FeatureCollection',features:f});
+      const k=Math.max(1,Math.min(12,0.5/Math.max((x1-x0)/pW,(y1-y0)/pH)));
+      psvg.transition().duration(reduce?0:700).call(pzoom.transform,d3.zoomIdentity.translate(pW/2,pH*0.38).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2));
+    }
+  }
+}
+function pUpdateSheet(){
+  if(!pSel)return;
+  const v=(pvis[pCur]||{})[pSel];
+  $('pDate').value=v?(v.date||''):today();
+  $('pDateL').textContent=v?'ไปเมื่อ':'วันที่ไป';
+  $('pBtn').textContent=v?'ยกเลิกเช็กอิน':'เช็กอิน ✓';
+  $('pBtn').classList.toggle('undo',!!v);
+  const pk=pCur+'|'+pSel, pn=(photos[pk]||[]).length;
+  $('pPhotos').hidden=!v; $('pPhotos').textContent=pn?`รูปและบันทึก (${pn})`:'เพิ่มรูปและบันทึก';
+}
+function pToggle(id,date){
+  const v=pv(pCur);
+  if(v[id])delete v[id];
+  else{
+    v[id]={date:date||today(),t:Date.now()};
+    if(!visited[pCur]){visited[pCur]={date:date||today(),t:Date.now()};save();paintState();updateStats();}
+  }
+  psave(); pPaint(); pUpdateSheet(); pRenderSide(); renderPCountries();
+}
+$('pBtn').onclick=()=>pToggle(pSel,$('pDate').value);
+$('pDate').onchange=()=>{const v=(pvis[pCur]||{})[pSel];if(v){v.date=$('pDate').value;psave()}};
+$('pClose').onclick=()=>{pSel=null;$('psheet').hidden=true;pPaint()};
+$('pzIn').onclick=()=>psvg.transition().duration(300).call(pzoom.scaleBy,1.6);
+$('pzOut').onclick=()=>psvg.transition().duration(300).call(pzoom.scaleBy,1/1.6);
+$('pzReset').onclick=()=>psvg.transition().duration(400).call(pzoom.transform,d3.zoomIdentity);
+
+function pRenderSide(){
+  const def=P(pCur), names=def.names, v=pvis[pCur]||{};
+  const cname=C[pCur]?C[pCur].th:pCur;
+  $('pEyebrow').textContent=flag(pCur)+' '+cname;
+  $('pListH').textContent='รายชื่อ'+def.unit;
+  if(!names){
+    $('ppct').textContent='–'; $('pcnt').textContent=pvCount(pCur); $('ptot').textContent='… '+def.unit;
+    $('pcells').innerHTML=''; $('pchips').innerHTML='<span class="empty">กำลังโหลดรายชื่อ…</span>'; return;
+  }
+  const ids=Object.keys(names), tot=ids.length, n=pvCount(pCur), pct=tot?n/tot*100:0;
+  $('ppct').textContent=pct===0?'0':pct.toFixed(1).replace(/\.0$/,'');
+  $('pcnt').textContent=n; $('ptot').textContent=tot+' '+def.unit;
+  const cols=tot<=15?tot:Math.ceil(Math.sqrt(tot*2.2));
+  const cells=$('pcells'); cells.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+  cells.innerHTML=ids.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('');
+  const tq=$('pq').value.trim().replace(/\s+/g,''), term=normN($('pq').value);
+  const items=ids.map(id=>({id,...names[id]})).sort((a,b)=>a.th.localeCompare(b.th,'th'))
+    .filter(x=>!tq||x.th.replace(/\s+/g,'').toLowerCase().includes(tq.toLowerCase())||(term&&normN(x.en).includes(term)));
+  $('pchips').innerHTML=items.length?items.map(x=>`<button class="pchip${v[x.id]?' on':''}" data-id="${x.id}" title="${esc(x.en)}">${v[x.id]?'✓ ':''}${esc(x.th)}${(photos[pCur+'|'+x.id]||[]).length?` · ${photos[pCur+'|'+x.id].length} รูป`:''}</button>`).join(''):'<span class="empty">ไม่พบชื่อนี้</span>';
+}
+$('pq').addEventListener('input',pRenderSide);
+$('pchips').addEventListener('click',e=>{const b=e.target.closest('.pchip');if(!b)return;pToggle(b.dataset.id);if(pSel===b.dataset.id)pUpdateSheet()});
+function pRefresh(){pPaint();pRenderSide();renderPCountries();pUpdateSheet()}
+
+
+// ---------- wonders ----------
+const WLISTS=[
+ {k:'ancient',short:'ยุคโบราณ',th:'สิ่งมหัศจรรย์ของโลกยุคโบราณ',note:'รายชื่อจากนักเขียนกรีกโบราณ ราว 2,000 กว่าปีก่อน ปัจจุบันเหลือเพียงมหาพีระมิดแห่งกิซา'},
+ {k:'new7',short:'ใหม่ 2007',th:'สิ่งมหัศจรรย์ใหม่ของโลก (2007)',note:'มาจากการโหวตทั่วโลกของมูลนิธิ New7Wonders ประกาศเมื่อ 7 ก.ค. 2007 พีระมิดกิซาได้สถานะกิตติมศักดิ์'},
+ {k:'nature',short:'ธรรมชาติ 2011',th:'สิ่งมหัศจรรย์ทางธรรมชาติใหม่ (2011)',note:'มาจากการโหวตของ New7Wonders ประกาศผลปี 2011'},
+ {k:'natural',short:'ธรรมชาติ 7 แห่ง',th:'สิ่งมหัศจรรย์ทางธรรมชาติ 7 แห่ง',note:'รายชื่อที่ CNN เผยแพร่ในปี 1997 นิยมอ้างถึงกันมาก'},
+ {k:'medieval',short:'ยุคกลาง',th:'สิ่งมหัศจรรย์ยุคกลาง',note:'รายชื่อที่นักเขียนยุคหลังรวบรวมไว้ มีหลายฉบับ ฉบับนี้เป็นฉบับที่พบบ่อยที่สุด'},
+ {k:'cities',short:'เมือง 2014',th:'เมืองมหัศจรรย์ใหม่ (2014)',note:'New7Wonders Cities ประกาศผลเมื่อปลายปี 2014'}
+];
+const ST={ok:['ยังอยู่','ok'],ruin:['เหลือซาก','ruin'],lost:['สูญหายแล้ว','lost']};
+const WD=[
+ {id:'giza',l:['ancient'],hon:'new7',th:'มหาพีระมิดแห่งกิซา',en:'Great Pyramid of Giza',cc:['EG'],loc:'กิซา ใกล้กรุงไคโร อียิปต์',ll:[29.9792,31.1342],era:'ราว 2560 ปีก่อน ค.ศ.',st:'ok',d:'สุสานของฟาโรห์คูฟู เป็นสิ่งมหัศจรรย์ยุคโบราณเพียงแห่งเดียวที่ยังเหลืออยู่ และเป็นสิ่งก่อสร้างที่สูงที่สุดในโลกนานราว 3,800 ปี'},
+ {id:'babylon',l:['ancient'],th:'สวนลอยแห่งบาบิโลน',en:'Hanging Gardens of Babylon',cc:['IQ'],loc:'บาบิโลน ใกล้เมืองฮิลลาห์ อิรัก',ll:[32.5355,44.4275],era:'ราว 600 ปีก่อน ค.ศ.',st:'lost',d:'สวนขั้นบันไดที่เล่ากันว่าพระเจ้าเนบูคัดเนสซาร์ที่ 2 สร้างให้พระมเหสี จนถึงวันนี้ยังไม่มีหลักฐานทางโบราณคดียืนยันว่าเคยมีอยู่จริง'},
+ {id:'artemis',l:['ancient'],th:'วิหารอาร์เทมิส',en:'Temple of Artemis at Ephesus',cc:['TR'],loc:'เอฟิซัส ใกล้เมืองเซลชุก ตุรกี',ll:[37.9497,27.3639],era:'ราว 550 ปีก่อน ค.ศ.',st:'ruin',d:'วิหารหินอ่อนขนาดมหึมาของเทพีอาร์เทมิส ถูกเผาเมื่อ 356 ปีก่อน ค.ศ. และสร้างใหม่ ปัจจุบันเหลือเสาให้เห็นเพียงต้นเดียว'},
+ {id:'zeus',l:['ancient'],th:'เทวรูปซุสที่โอลิมเปีย',en:'Statue of Zeus at Olympia',cc:['GR'],loc:'โอลิมเปีย กรีซ',ll:[37.6379,21.6300],era:'ราว 435 ปีก่อน ค.ศ.',st:'lost',d:'รูปปั้นซุสประทับนั่งสูงราว 12 เมตร ทำจากงาช้างและทองคำโดยประติมากรฟีดีอัส สูญหายไปราวคริสต์ศตวรรษที่ 5'},
+ {id:'mausoleum',l:['ancient'],th:'สุสานแห่งฮาลิคาร์แนสซัส',en:'Mausoleum at Halicarnassus',cc:['TR'],loc:'บอดรุม ตุรกี',ll:[37.0379,27.4241],era:'ราว 350 ปีก่อน ค.ศ.',st:'ruin',d:'สุสานของกษัตริย์มอโซลุส และเป็นที่มาของคำว่า mausoleum พังลงจากแผ่นดินไหวในยุคกลาง หินบางส่วนถูกนำไปสร้างปราสาทบอดรุม'},
+ {id:'colossus',l:['ancient'],th:'มหารูปปั้นแห่งโรดส์',en:'Colossus of Rhodes',cc:['GR'],loc:'เกาะโรดส์ กรีซ',ll:[36.4510,28.2278],era:'ราว 280 ปีก่อน ค.ศ.',st:'lost',d:'รูปปั้นเทพเฮลิออสสูงราว 33 เมตร ตั้งอยู่ได้เพียงราว 54 ปีก่อนล้มลงเพราะแผ่นดินไหว'},
+ {id:'pharos',l:['ancient'],th:'ประภาคารแห่งอะเล็กซานเดรีย',en:'Lighthouse of Alexandria',cc:['EG'],loc:'อะเล็กซานเดรีย อียิปต์ (ที่ตั้งป้อมไกต์เบย์ในปัจจุบัน)',ll:[31.2139,29.8856],era:'ราว 280 ปีก่อน ค.ศ.',st:'lost',d:'ประภาคารสูงราว 100 เมตรบนเกาะฟาโรส เสียหายจากแผ่นดินไหวหลายครั้ง หินจากซากถูกนำไปสร้างป้อมไกต์เบย์'},
+ {id:'greatwall',l:['new7','medieval'],th:'กำแพงเมืองจีน',en:'Great Wall of China',cc:['CN'],loc:'ภาคเหนือของจีน (หมุดที่ปาต้าหลิ่ง ปักกิ่ง)',ll:[40.3587,116.0170],era:'ราว 700 ปีก่อน ค.ศ. – ราชวงศ์หมิง',st:'ok',d:'แนวกำแพงป้องกันที่สร้างต่อเติมหลายราชวงศ์ ช่วงที่คนไปเที่ยวกันส่วนใหญ่สร้างสมัยราชวงศ์หมิง รวมทุกช่วงยาวกว่า 21,000 กม.'},
+ {id:'petra',l:['new7'],th:'เปตรา',en:'Petra',cc:['JO'],loc:'จังหวัดมาอาน จอร์แดน',ll:[30.3285,35.4444],era:'ราวศตวรรษที่ 1 ก่อน ค.ศ.',st:'ok',d:'เมืองหลวงของชาวนาบาเทียน แกะสลักเข้าไปในหน้าผาหินทรายสีชมพู อาคารที่โด่งดังที่สุดคือ อัลคาซเนห์ (คลังสมบัติ)'},
+ {id:'cristo',l:['new7'],th:'พระเยซูคริสต์ผู้ไถ่บาป',en:'Christ the Redeemer',cc:['BR'],loc:'ยอดเขากอร์โกวาดู รีโอเดจาเนโร บราซิล',ll:[-22.9519,-43.2105],era:'ค.ศ. 1931',st:'ok',d:'รูปปั้นสไตล์อาร์ตเดโคสูง 30 เมตร ไม่รวมฐาน กางแขนกว้าง 28 เมตร มองเห็นได้จากแทบทุกจุดของเมือง'},
+ {id:'machu',l:['new7'],th:'มาชูปิกชู',en:'Machu Picchu',cc:['PE'],loc:'เทือกเขาแอนดีส ใกล้กุสโก เปรู',ll:[-13.1631,-72.5450],era:'ราวคริสต์ศตวรรษที่ 15',st:'ok',d:'เมืองของจักรวรรดิอินคาบนสันเขาสูงราว 2,400 เมตร เป็นที่รู้จักทั่วโลกหลังการสำรวจของไฮแรม บิงแฮม ในปี 1911'},
+ {id:'chichen',l:['new7'],th:'ชีเชนอิตซา',en:'Chichén Itzá',cc:['MX'],loc:'คาบสมุทรยูกาตัน เม็กซิโก',ll:[20.6843,-88.5678],era:'ราว ค.ศ. 600–1200',st:'ok',d:'เมืองโบราณของอารยธรรมมายา พีระมิดเอลกัสตีโยทำให้เกิดเงารูปงูเลื้อยลงบันไดในวันวิษุวัต'},
+ {id:'colosseum',l:['new7','medieval'],th:'โคลอสเซียม',en:'Colosseum',cc:['IT'],loc:'กรุงโรม อิตาลี',ll:[41.8902,12.4922],era:'ค.ศ. 80',st:'ok',d:'อัฒจันทร์ที่ใหญ่ที่สุดของโรมโบราณ จุผู้ชมได้ราว 50,000 คน ใช้จัดการต่อสู้ของนักสู้กลาดิเอเตอร์'},
+ {id:'taj',l:['new7'],th:'ทัชมาฮาล',en:'Taj Mahal',cc:['IN'],loc:'อักรา รัฐอุตตรประเทศ อินเดีย',ll:[27.1751,78.0421],era:'ค.ศ. 1632–1653',st:'ok',d:'สุสานหินอ่อนสีขาวที่จักรพรรดิชาห์ชะฮันสร้างให้พระมเหสีมุมตัซมาฮาล'},
+ {id:'amazon',l:['nature'],th:'ป่าแอมะซอน',en:'Amazon Rainforest',cc:['BR','PE','CO','VE','EC','BO','GY','SR'],loc:'อเมริกาใต้ ครอบคลุม 9 ประเทศและดินแดน (หมุดที่มาเนาส บราซิล)',ll:[-3.1190,-60.0217],era:'ธรรมชาติ',st:'ok',d:'ป่าฝนเขตร้อนที่ใหญ่ที่สุดในโลก ราว 60% อยู่ในบราซิล มีแม่น้ำแอมะซอนไหลผ่าน'},
+ {id:'halong',l:['nature'],th:'อ่าวฮาลอง',en:'Ha Long Bay',cc:['VN'],loc:'จังหวัดกว๋างนิญ เวียดนาม',ll:[20.9101,107.1839],era:'ธรรมชาติ',st:'ok',d:'อ่าวที่มีเกาะหินปูนราว 1,600 เกาะโผล่จากทะเล เป็นมรดกโลกตั้งแต่ปี 1994'},
+ {id:'iguazu',l:['nature'],th:'น้ำตกอีกวาซู',en:'Iguazu Falls',cc:['AR','BR'],loc:'พรมแดนอาร์เจนตินา–บราซิล',ll:[-25.6953,-54.4367],era:'ธรรมชาติ',st:'ok',d:'ระบบน้ำตกราว 275 สายเรียงตัวยาวเกือบ 3 กม. จุดที่โด่งดังคือ คอปีศาจ (Garganta del Diablo)'},
+ {id:'jeju',l:['nature'],th:'เกาะเชจู',en:'Jeju Island',cc:['KR'],loc:'เกาหลีใต้',ll:[33.4996,126.5312],era:'ธรรมชาติ',st:'ok',d:'เกาะภูเขาไฟที่มีภูเขาฮัลลาซันเป็นจุดสูงสุดของเกาหลีใต้ และมีอุโมงค์ลาวาเป็นมรดกโลก'},
+ {id:'komodo',l:['nature'],th:'อุทยานแห่งชาติโคโมโด',en:'Komodo National Park',cc:['ID'],loc:'นูซาเต็งการาตะวันออก อินโดนีเซีย',ll:[-8.5500,119.4890],era:'ธรรมชาติ',st:'ok',d:'ถิ่นอาศัยของมังกรโคโมโด กิ้งก่าที่ใหญ่ที่สุดในโลก และมีแนวปะการังที่สมบูรณ์มาก'},
+ {id:'puerto',l:['nature'],th:'แม่น้ำใต้ดินปูเอร์โตปรินเซซา',en:'Puerto Princesa Underground River',cc:['PH'],loc:'เกาะปาลาวัน ฟิลิปปินส์',ll:[10.1928,118.9264],era:'ธรรมชาติ',st:'ok',d:'แม่น้ำยาวราว 8 กม. ไหลผ่านถ้ำหินปูนก่อนลงสู่ทะเลโดยตรง นั่งเรือเข้าไปชมได้'},
+ {id:'table',l:['nature'],th:'ภูเขาเทเบิล',en:'Table Mountain',cc:['ZA'],loc:'เคปทาวน์ แอฟริกาใต้',ll:[-33.9628,18.4098],era:'ธรรมชาติ',st:'ok',d:'ภูเขายอดแบนสูงราว 1,085 เมตรตั้งตระหง่านเหนือเมืองเคปทาวน์ ขึ้นได้ด้วยกระเช้า'},
+ {id:'grandcanyon',l:['natural'],th:'แกรนด์แคนยอน',en:'Grand Canyon',cc:['US'],loc:'รัฐแอริโซนา สหรัฐอเมริกา',ll:[36.1069,-112.1129],era:'ธรรมชาติ',st:'ok',d:'หุบผาที่แม่น้ำโคโลราโดกัดเซาะ ยาวราว 446 กม. ลึกราว 1.8 กม.'},
+ {id:'reef',l:['natural'],th:'แนวปะการังเกรตแบร์ริเออร์',en:'Great Barrier Reef',cc:['AU'],loc:'รัฐควีนส์แลนด์ ออสเตรเลีย',ll:[-18.2871,147.6992],era:'ธรรมชาติ',st:'ok',d:'ระบบแนวปะการังที่ใหญ่ที่สุดในโลก ยาวกว่า 2,300 กม. ประกอบด้วยแนวปะการังหลายพันแนว'},
+ {id:'riobay',l:['natural'],th:'อ่าวรีโอเดจาเนโร',en:'Harbour of Rio de Janeiro',cc:['BR'],loc:'อ่าวกวานาบารา รีโอเดจาเนโร บราซิล',ll:[-22.8000,-43.1500],era:'ธรรมชาติ',st:'ok',d:'อ่าวขนาดใหญ่ที่รายล้อมด้วยภูเขาหินแกรนิตอย่างชูการ์โลฟ ชมวิวได้ดีจากยอดเขาชูการ์โลฟหรือกอร์โกวาดู'},
+ {id:'everest',l:['natural'],th:'ยอดเขาเอเวอเรสต์',en:'Mount Everest',cc:['NP','CN'],loc:'พรมแดนเนปาล–จีน (ทิเบต)',ll:[27.9881,86.9250],era:'ธรรมชาติ',st:'ok',d:'ยอดเขาที่สูงที่สุดในโลก 8,849 เมตร นักท่องเที่ยวทั่วไปมักไปที่เอเวอเรสต์เบสแคมป์'},
+ {id:'aurora',l:['natural'],th:'แสงเหนือ (ออโรรา)',en:'Aurora Borealis',cc:[],loc:'เขตใกล้ขั้วโลกเหนือ เช่น นอร์เวย์ ฟินแลนด์ ไอซ์แลนด์ แคนาดา อะแลสกา (หมุดที่ทรอมเซอ)',ll:[69.6492,18.9553],era:'ปรากฏการณ์ธรรมชาติ',st:'ok',d:'แสงหลากสีบนท้องฟ้าที่เกิดจากอนุภาคจากดวงอาทิตย์ปะทะชั้นบรรยากาศ ดูได้ดีในคืนที่มืดสนิทช่วงฤดูหนาว'},
+ {id:'paricutin',l:['natural'],th:'ภูเขาไฟปารีกุติน',en:'Parícutin',cc:['MX'],loc:'รัฐมิโชอากัง เม็กซิโก',ll:[19.4930,-102.2510],era:'เกิดปี 1943',st:'ok',d:'ภูเขาไฟที่โผล่ขึ้นกลางไร่ข้าวโพดในปี 1943 และปะทุจนสงบในปี 1952 ทำให้มนุษย์ได้เห็นการกำเนิดภูเขาไฟตั้งแต่ต้น'},
+ {id:'victoria',l:['natural'],th:'น้ำตกวิกตอเรีย',en:'Victoria Falls',cc:['ZM','ZW'],loc:'พรมแดนแซมเบีย–ซิมบับเว',ll:[-17.9243,25.8572],era:'ธรรมชาติ',st:'ok',d:'ม่านน้ำตกกว้างราว 1.7 กม. บนแม่น้ำแซมบีซี ชาวท้องถิ่นเรียกว่า โมซีโออาตุนยา หรือ ควันที่ส่งเสียงฟ้าร้อง'},
+ {id:'stonehenge',l:['medieval'],th:'สโตนเฮนจ์',en:'Stonehenge',cc:['GB'],loc:'วิลต์เชียร์ อังกฤษ',ll:[51.1789,-1.8262],era:'ราว 3000–2000 ปีก่อน ค.ศ.',st:'ok',d:'วงหินยุคก่อนประวัติศาสตร์ วางแนวตรงกับดวงอาทิตย์ในวันครีษมายันและเหมายัน'},
+ {id:'komshoqafa',l:['medieval'],th:'สุสานใต้ดินคอมเอลโชกาฟา',en:'Catacombs of Kom El Shoqafa',cc:['EG'],loc:'อะเล็กซานเดรีย อียิปต์',ll:[31.1785,29.8933],era:'ราวคริสต์ศตวรรษที่ 2',st:'ok',d:'สุสานใต้ดินหลายชั้นที่ผสมศิลปะอียิปต์ กรีก และโรมันไว้ด้วยกัน ค้นพบโดยบังเอิญในปี 1900'},
+ {id:'porcelain',l:['medieval'],th:'เจดีย์กระเบื้องเคลือบแห่งหนานจิง',en:'Porcelain Tower of Nanjing',cc:['CN'],loc:'หนานจิง จีน',ll:[32.0090,118.7790],era:'ค.ศ. 1412–1431',st:'lost',d:'เจดีย์ 9 ชั้นหุ้มกระเบื้องเคลือบสีขาว ถูกทำลายในกบฏไท่ผิงปี 1856 ปัจจุบันมีอาคารที่สร้างจำลองขึ้นใหม่ในปี 2015'},
+ {id:'hagia',l:['medieval'],th:'ฮาเกียโซเฟีย',en:'Hagia Sophia',cc:['TR'],loc:'อิสตันบูล ตุรกี',ll:[41.0086,28.9802],era:'ค.ศ. 537',st:'ok',d:'มหาวิหารไบแซนไทน์ที่มีโดมขนาดใหญ่ ต่อมาเป็นมัสยิด พิพิธภัณฑ์ และกลับมาเป็นมัสยิดอีกครั้งในปี 2020'},
+ {id:'pisa',l:['medieval'],th:'หอเอนเมืองปิซา',en:'Leaning Tower of Pisa',cc:['IT'],loc:'ปิซา อิตาลี',ll:[43.7230,10.3966],era:'ค.ศ. 1173–1372',st:'ok',d:'หอระฆังที่เริ่มเอียงตั้งแต่ยังสร้างไม่เสร็จเพราะดินอ่อน ปัจจุบันเอียงราว 4 องศา'},
+ {id:'beirut',l:['cities'],th:'เบรุต',en:'Beirut',cc:['LB'],loc:'เลบานอน',ll:[33.8938,35.5018],era:'ประวัติศาสตร์กว่า 5,000 ปี',st:'ok',d:'เมืองหลวงของเลบานอนริมทะเลเมดิเตอร์เรเนียน ผสมผสานวัฒนธรรมอาหรับและยุโรป'},
+ {id:'doha',l:['cities'],th:'โดฮา',en:'Doha',cc:['QA'],loc:'กาตาร์',ll:[25.2854,51.5310],era:'เมืองสมัยใหม่',st:'ok',d:'เมืองหลวงของกาตาร์ เติบโตจากหมู่บ้านชาวประมงและนักงมไข่มุกเป็นมหานครทันสมัย'},
+ {id:'durban',l:['cities'],th:'เดอร์บัน',en:'Durban',cc:['ZA'],loc:'แอฟริกาใต้',ll:[-29.8587,31.0218],era:'เมืองท่า',st:'ok',d:'เมืองท่าบนชายฝั่งมหาสมุทรอินเดีย มีชุมชนเชื้อสายอินเดียขนาดใหญ่และชายหาดยาว'},
+ {id:'havana',l:['cities'],th:'ฮาวานา',en:'Havana',cc:['CU'],loc:'คิวบา',ll:[23.1136,-82.3666],era:'ก่อตั้ง ค.ศ. 1519',st:'ok',d:'เมืองหลวงของคิวบา ย่านเมืองเก่าเป็นมรดกโลก ขึ้นชื่อเรื่องรถคลาสสิกและดนตรี'},
+ {id:'kl',l:['cities'],th:'กัวลาลัมเปอร์',en:'Kuala Lumpur',cc:['MY'],loc:'มาเลเซีย',ll:[3.1390,101.6869],era:'ก่อตั้ง ค.ศ. 1857',st:'ok',d:'เมืองหลวงของมาเลเซีย ที่ตั้งตึกแฝดเปโตรนาส'},
+ {id:'lapaz',l:['cities'],th:'ลาปาซ',en:'La Paz',cc:['BO'],loc:'โบลิเวีย',ll:[-16.4897,-68.1193],era:'ก่อตั้ง ค.ศ. 1548',st:'ok',d:'ที่ตั้งรัฐบาลโบลิเวีย สูงจากระดับน้ำทะเลราว 3,600 เมตร มีกระเช้าไฟฟ้าเป็นระบบขนส่งหลัก'},
+ {id:'vigan',l:['cities'],th:'วีกัน',en:'Vigan',cc:['PH'],loc:'จังหวัดอีโลโกสซูร์ ฟิลิปปินส์',ll:[17.5747,120.3869],era:'คริสต์ศตวรรษที่ 16',st:'ok',d:'เมืองอาณานิคมสเปนที่อนุรักษ์ไว้ได้สมบูรณ์ที่สุดในเอเชีย เป็นมรดกโลก'}
+];
+const WKEY='world-checkin.wonders.v1';
+let wvis={}; try{wvis=JSON.parse(localStorage.getItem(WKEY)||'{}')||{}}catch(e){wvis={}}
+function wsave(){try{localStorage.setItem(WKEY,JSON.stringify(wvis))}catch(e){}}
+const wById=Object.fromEntries(WD.map(w=>[w.id,w]));
+const wListName=Object.fromEntries(WLISTS.map(l=>[l.k,l]));
+let wFilter='all', wSel=null, wW=1000, wH=600, wProj=null, wPath=null, wK=1, wDrawn=false;
+const wsvg=d3.select('#wmap'), wg=wsvg.append('g');
+const wSph=wg.append('path').attr('class','sphere'), wGr=wg.append('path').attr('class','grat');
+const wLand=wg.append('g'), wPinsG=wg.append('g');
+const wzoom=d3.zoom().scaleExtent([1,20]).clickDistance(6).on('zoom',e=>{wg.attr('transform',e.transform);wK=e.transform.k;wPinsG.selectAll('circle').attr('r',d=>(d.id===wSel?9:6.5)/wK)});
+wsvg.call(wzoom).on('dblclick.zoom',null);
+const fmtLL=ll=>`${Math.abs(ll[0]).toFixed(2)}°${ll[0]>=0?'N':'S'} ${Math.abs(ll[1]).toFixed(2)}°${ll[1]>=0?'E':'W'}`;
+const flags=cc=>cc.length?cc.slice(0,3).map(flag).join(''):'🌌';
+
+function wLayout(){
+  const r=$('wcard').getBoundingClientRect(); if(!r.width)return;
+  wW=1000; wH=Math.round(1000*r.height/r.width);
+  wsvg.attr('viewBox',`0 0 ${wW} ${wH}`).attr('preserveAspectRatio','xMidYMid meet');
+  wProj=d3.geoNaturalEarth1(); wProj.fitWidth(wW-12,{type:'Sphere'});
+  let b=d3.geoPath(wProj).bounds({type:'Sphere'}); const mh=b[1][1]-b[0][1];
+  if(mh<wH*0.92)wProj.scale(wProj.scale()*(wH*0.92)/mh);
+  wProj.translate([wW/2,wH/2]); wPath=d3.geoPath(wProj);
+  wSph.attr('d',wPath({type:'Sphere'})); wGr.attr('d',wPath(graticule));
+  wLand.selectAll('path').data(mapReady?features:[],d=>d.id).join('path').attr('class','wl').attr('d',d=>wPath(d)||'');
+  wPinsG.selectAll('circle').data(WD,d=>d.id).join('circle').attr('class','pin')
+    .attr('cx',d=>wProj([d.ll[1],d.ll[0]])[0]).attr('cy',d=>wProj([d.ll[1],d.ll[0]])[1])
+    .on('click',(e,d)=>{e.stopPropagation();wSelect(d.id,false)})
+    .on('pointermove',(e,d)=>{if(e.pointerType&&e.pointerType!=='mouse')return;const rr=$('wcard').getBoundingClientRect(),t=$('wtip');t.textContent=d.th+(wvis[d.id]?' ✓':'');t.hidden=false;t.style.left=(e.clientX-rr.left)+'px';t.style.top=(e.clientY-rr.top)+'px'})
+    .on('pointerleave',()=>{$('wtip').hidden=true});
+  b=wPath.bounds({type:'Sphere'});
+  wzoom.translateExtent([[Math.min(b[0][0]-10,0),Math.min(b[0][1]-10,0)],[Math.max(b[1][0]+10,wW),Math.max(b[1][1]+10,wH)]]);
+  wsvg.call(wzoom.transform,d3.zoomIdentity);
+  const p=wProj([45,25]); wsvg.call(wzoom.translateTo,p[0],wH/2);
+  wDrawn=true; wPaint();
+}
+function wPaint(){
+  wPinsG.selectAll('circle')
+    .classed('on',d=>!!wvis[d.id]).classed('sel',d=>d.id===wSel)
+    .classed('dim',d=>wFilter!=='all'&&!d.l.includes(wFilter)&&d.hon!==wFilter)
+    .attr('r',d=>(d.id===wSel?9:6.5)/wK);
+  wPinsG.selectAll('circle').filter(d=>d.id===wSel).raise();
+}
+function wSelect(id,fly=true){
+  const w=wById[id]; wSel=id; $('wtip').hidden=true;
+  $('wFlag').textContent=flags(w.cc);
+  $('wName').textContent=w.th; $('wSub').textContent=w.en;
+  const st=ST[w.st];
+  $('wMeta').innerHTML=w.l.map(k=>`<span class="pill">${wListName[k].short}</span>`).join('')+(w.hon?`<span class="pill">ใหม่ 2007 · กิตติมศักดิ์</span>`:'')+`<span class="pill ${st[1]}">${st[0]}</span><span class="pill">${esc(w.era)}</span>`;
+  $('wLoc').textContent=w.loc+' · '+fmtLL(w.ll);
+  $('wDesc').textContent=w.d;
+  wUpdateSheet(); $('wsheet').hidden=false; wPaint();
+  if(fly&&wProj){
+    const p=wProj([w.ll[1],w.ll[0]]), k=Math.max(wK,4);
+    wsvg.transition().duration(reduce?0:750).call(wzoom.transform,d3.zoomIdentity.translate(wW/2,wH*0.3).scale(k).translate(-p[0],-p[1]));
+  }
+}
+function wUpdateSheet(){
+  if(!wSel)return; const v=wvis[wSel];
+  $('wDate').value=v?(v.date||''):today();
+  $('wDateL').textContent=v?'ไปเมื่อ':'วันที่ไป';
+  $('wBtn').textContent=v?'ยกเลิกเช็กอิน':(wById[wSel].st==='lost'?'เช็กอินที่ตั้งเดิม ✓':'เช็กอิน ✓');
+  $('wBtn').classList.toggle('undo',!!v);
+}
+function wToggle(id,date){
+  const w=wById[id];
+  if(wvis[id])delete wvis[id];
+  else{
+    wvis[id]={date:date||today(),t:Date.now()};
+    if(w.cc.length===1&&!visited[w.cc[0]]){visited[w.cc[0]]={date:date||today(),t:Date.now()};save();paintState();updateStats();}
+  }
+  wsave(); wRefresh();
+}
+function wRefresh(){wPaint();wUpdateSheet();wRenderList();wRenderSide()}
+$('wBtn').onclick=()=>wToggle(wSel,$('wDate').value);
+$('wDate').onchange=()=>{if(wSel&&wvis[wSel]){wvis[wSel].date=$('wDate').value;wsave();wRenderList()}};
+$('wClose').onclick=()=>{wSel=null;$('wsheet').hidden=true;wPaint()};
+$('wzIn').onclick=()=>wsvg.transition().duration(300).call(wzoom.scaleBy,1.6);
+$('wzOut').onclick=()=>wsvg.transition().duration(300).call(wzoom.scaleBy,1/1.6);
+$('wzReset').onclick=()=>wLayout();
+
+function wRenderFilters(){
+  $('wFilters').innerHTML=[['all','ทั้งหมด']].concat(WLISTS.map(l=>[l.k,l.short])).map(([k,n])=>`<button class="wf" data-k="${k}" aria-pressed="${k===wFilter}">${n}</button>`).join('');
+}
+$('wFilters').addEventListener('click',e=>{const b=e.target.closest('.wf');if(!b)return;wFilter=b.dataset.k;wRenderFilters();wRenderList();wPaint()});
+function wCard(w){
+  const v=wvis[w.id], st=ST[w.st];
+  return `<article class="wcard${v?' on':''}">
+    <div><div class="nm">${esc(w.th)}</div><div class="en">${esc(w.en)}</div></div>
+    <div class="wloc">${flags(w.cc)} ${esc(w.loc)}</div>
+    <div class="wmeta"><span class="pill ${st[1]}">${st[0]}</span><span class="pill">${esc(w.era)}</span>${w.l.length>1||w.hon?w.l.concat(w.hon?[]:[]).filter(()=>true).map(k=>`<span class="pill">${wListName[k].short}</span>`).join('')+(w.hon?'<span class="pill">ใหม่ 2007 · กิตติมศักดิ์</span>':''):''}</div>
+    <p class="wdesc">${esc(w.d)}</p>
+    <div class="wfoot"><button class="coord" data-show="${w.id}" title="ดูบนแผนที่">${fmtLL(w.ll)}</button><button class="wbtn${v?' on':''}" data-tg="${w.id}">${v?'✓ '+thDate(v.date):'เช็กอิน'}</button></div>
+  </article>`;
+}
+function wRenderList(){
+  const groups=WLISTS.filter(l=>wFilter==='all'||l.k===wFilter);
+  $('wList').innerHTML=groups.map(l=>{
+    const items=WD.filter(w=>w.l.includes(l.k));
+    const hon=WD.filter(w=>w.hon===l.k);
+    const n=items.filter(w=>wvis[w.id]).length;
+    return `<section class="wgroup"><h3>${l.th}<span>${n}/${items.length}</span></h3><p class="gnote">${l.note}</p><div class="wcards">${items.map(wCard).join('')}${hon.map(wCard).join('')}</div></section>`;
+  }).join('');
+}
+$('wList').addEventListener('click',e=>{
+  const tg=e.target.closest('[data-tg]'); if(tg){wToggle(tg.dataset.tg);return}
+  const sh=e.target.closest('[data-show]'); if(sh){wSelect(sh.dataset.show,true);$('wcard').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
+});
+function wRenderSide(){
+  const n=WD.filter(w=>wvis[w.id]).length, tot=WD.length, pct=n/tot*100;
+  $('wpct').textContent=pct===0?'0':pct.toFixed(1).replace(/\.0$/,'');
+  $('wcnt').textContent=n; $('wtot').textContent=tot;
+  $('wLists').innerHTML=WLISTS.map(l=>{const it=WD.filter(w=>w.l.includes(l.k)),v=it.filter(w=>wvis[w.id]).length;return `<div><div class="cont-h">${l.th}<span>${v}/${it.length}</span></div><div class="bar"><i style="width:${(v/it.length*100).toFixed(1)}%"></i></div></div>`}).join('');
+  $('wNotes').innerHTML=WLISTS.map(l=>`<div><b>${l.th}</b><br>${l.note}</div>`).join('')+'<div>กำแพงเมืองจีนและโคลอสเซียมอยู่ทั้งในรายชื่อปี 2007 และยุคกลาง จึงนับเป็นแห่งเดียว สถานที่ที่สูญหายแล้วยังเช็กอินที่ตั้งเดิมได้</div>';
+}
+wRenderFilters(); wRenderList(); wRenderSide();
+
+
+// ---------- stamp photos ----------
+const PHKEY='world-checkin.photos.v1';
+let photos={}; try{photos=JSON.parse(localStorage.getItem(PHKEY)||'{}')||{}}catch(e){photos={}}
+function phsave(){try{localStorage.setItem(PHKEY,JSON.stringify(photos))}catch(e){$('smMsg').textContent='พื้นที่เก็บข้อมูลในเครื่องเต็ม บันทึกไม่ได้'}}
+const photosForBackup=()=>Object.fromEntries(Object.entries(photos).map(([k,a])=>[k,a.filter(x=>x.a)]).filter(([,a])=>a.length));
+let assetsApi=null;
+(async()=>{try{if(window.claude&&typeof window.claude.use==='function')assetsApi=await window.claude.use('assets')}catch(e){assetsApi=null}})();
+// local fallback: images kept in this browser's IndexedDB
+let _idb=null;
+function idb(){if(_idb)return _idb;_idb=new Promise((res,rej)=>{try{const r=indexedDB.open('world-checkin',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return _idb}
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('photos',mode);const st=tx.objectStore('photos');const r=fn(st);tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error)})}
+const urlCache={};
+async function photoUrl(p){
+  if(!p)return null;
+  if(p.a)return '/_blob/'+p.a;
+  if(urlCache[p.k])return urlCache[p.k];
+  try{const b=await idbDo('readonly',st=>st.get(p.k));if(!b)return null;return urlCache[p.k]=URL.createObjectURL(b)}catch(e){return null}
+}
+async function shrink(file){
+  let src,w,h,url=null;
+  try{src=await createImageBitmap(file);w=src.width;h=src.height}
+  catch(e){url=URL.createObjectURL(file);src=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=url});w=src.naturalWidth;h=src.naturalHeight}
+  const sc=Math.min(1,1600/Math.max(w,h)), cw=Math.round(w*sc), ch=Math.round(h*sc);
+  const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;cv.getContext('2d').drawImage(src,0,0,cw,ch);
+  if(url)URL.revokeObjectURL(url);
+  return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',0.82));
+}
+let smId=null, smTitle='', smProv=null;
+function openStamp(id){
+  const c=C[id], v=visited[id];
+  openAlbum(id,flag(id),c.th,c.en+(v&&v.date?' · ไปเมื่อ '+thDate(v.date):''),null);
+}
+function openProvAlbum(cc,pid){
+  const v=(pvis[cc]||{})[pid], th=pThName(pid), en=pEnName(pid);
+  openAlbum(cc+'|'+pid,flag(cc),th,[en&&en!==th?en:'',C[cc]?C[cc].th:cc,v&&v.date?'ไปเมื่อ '+thDate(v.date):''].filter(Boolean).join(' · '),{cc,pid});
+}
+function openAlbum(key,fl,name,sub,prov){
+  smId=key; smTitle=name; smProv=prov;
+  $('smFlag').textContent=fl;
+  $('smName').textContent=name;
+  $('smSub').textContent=sub;
+  $('smMsg').textContent=assetsApi?'':'รูปจะเก็บไว้ในเครื่องนี้';
+  renderPhotos();
+  $('stampModal').hidden=false; document.body.style.overflow='hidden';
+  setTimeout(()=>$('smClose').focus(),0);
+}
+function closeStamp(){ $('stampModal').hidden=true; document.body.style.overflow=''; smId=null; updateStats(); updateSheet(); pUpdateSheet(); }
+function renderPhotos(){
+  const arr=photos[smId]||[];
+  if(!arr.length){$('smPhotos').innerHTML='<div class="ph-empty">ยังไม่มีรูป เพิ่มรูปแล้วเขียนกำกับได้ว่าคือที่ไหน</div>';return}
+  $('smPhotos').innerHTML=arr.map((p,i)=>`<figure class="ph"><div class="im" data-i="${i}">กำลังโหลด…</div><figcaption><input class="cap" id="cap-${smId}-${i}" data-i="${i}" maxlength="120" placeholder="ที่นี่คือที่ไหน เช่น ศาลเจ้าฟุชิมิ อินาริ" value="${esc(p.cap||'')}" aria-label="คำบรรยายรูป"><button class="phdel" data-del="${i}">ลบ</button></figcaption></figure>`).join('');
+  $('smPhotos').querySelectorAll('.im').forEach(async el=>{
+    const p=arr[+el.dataset.i]; const u=await photoUrl(p);
+    if(!u){el.textContent='เปิดรูปนี้ไม่ได้ในเครื่องนี้';return}
+    const im=new Image(); im.alt=p.cap||smTitle; im.src=u; im.onerror=()=>{el.textContent='เปิดรูปนี้ไม่ได้'}; el.textContent=''; el.appendChild(im);
+  });
+}
+$('smPhotos').addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('cap'))return;const p=(photos[smId]||[])[+t.dataset.i];if(p){p.cap=t.value;phsave()}});
+$('smPhotos').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-del]'); if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='ยืนยันลบ';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='ลบ'}},3000);return}
+  const arr=photos[smId]||[], i=+b.dataset.del, p=arr[i]; if(!p)return;
+  arr.splice(i,1); if(!arr.length)delete photos[smId]; phsave();
+  try{if(p.a&&assetsApi)await assetsApi.delete(p.a); else if(p.k){await idbDo('readwrite',st=>st.delete(p.k)); if(urlCache[p.k]){URL.revokeObjectURL(urlCache[p.k]);delete urlCache[p.k]}}}catch(err){}
+  renderPhotos();
+});
+$('smFile').addEventListener('change',async e=>{
+  const files=[...e.target.files]; e.target.value=''; if(!files.length||!smId)return;
+  const id=smId, arr=photos[id]||(photos[id]=[]); let ok=0, fail=0;
+  for(const [n,f] of files.entries()){
+    $('smMsg').textContent=`กำลังเพิ่มรูป ${n+1}/${files.length}…`;
+    try{
+      const blob=await shrink(f); let rec=null;
+      if(assetsApi){try{const r=await assetsApi.upload(blob,{type:'image/jpeg'});rec={a:r.id}}catch(err){rec=null}}
+      if(!rec){const k='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await idbDo('readwrite',st=>st.put(blob,k));rec={k}}
+      rec.cap=''; rec.t=Date.now(); arr.push(rec); phsave(); ok++;
+    }catch(err){fail++}
+  }
+  $('smMsg').textContent=(ok?`เพิ่มแล้ว ${ok} รูป`:'')+(fail?` · เพิ่มไม่สำเร็จ ${fail} รูป ลองเลือกไฟล์ JPG หรือ PNG`:'');
+  if(smId===id)renderPhotos();
+  const caps=$('smPhotos').querySelectorAll('.cap'); if(caps.length&&ok)caps[caps.length-1].focus();
+});
+$('smClose').onclick=closeStamp;
+$('stampModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeStamp()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('stampModal').hidden)closeStamp()});
+$('smMap').onclick=()=>{
+  const id=smId, pr=smProv; closeStamp();
+  if(pr){ if(tab!=='prov')setTab('prov'); const go=()=>{pSelect(pr.pid,true);$('pcard').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})};
+    if(pCur!==pr.cc){pShow(pr.cc).then(go)}else go(); return; }
+  if(tab!=='world')setTab('world');select(id);$('mapcard').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
+};
+$('pPhotos').onclick=()=>{if(pSel)openProvAlbum(pCur,pSel)};
+$('sPhotos').onclick=()=>{if(selId)openStamp(selId)};
+
+// ---------- tabs ----------
+let tab='world';
+function setTab(t){
+  tab=t;
+  $('vWorld').hidden=t!=='world'; $('vProv').hidden=t!=='prov'; $('vWonder').hidden=t!=='wonder'; $('modeSeg').hidden=t!=='world';
+  $('tWorld').setAttribute('aria-pressed',t==='world'); $('tProv').setAttribute('aria-pressed',t==='prov'); $('tWonder').setAttribute('aria-pressed',t==='wonder');
+  if(t!=='world')stopSpin();
+  if(t==='wonder'){wLayout();return}
+  try{localStorage.setItem('world-checkin.tab',t)}catch(e){}
+  if(t==='prov'){stopSpin(); if(!pPaths&&$('pmsg').textContent.indexOf('ไม่สำเร็จ')<0)pShow(pCur); else {pLayout();pPaint();pRenderSide();renderPCountries()}}
+  else if(mapReady){resetView(); if(mode==='globe')startSpin()}
+}
+$('tWorld').onclick=()=>setTab('world');
+$('tProv').onclick=()=>setTab('prov');
+$('tWonder').onclick=()=>setTab('wonder');
+
+// ---------- boot ----------
+buildBase();
+updateStats();
+renderPCountries(); pRenderSide();
+{let rt; window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(tab==='world'){if(mapReady)resetView()}else if(tab==='prov')pLayout();else wLayout()},150)});}
+try{const st=localStorage.getItem('world-checkin.tab');if(st==='prov'||st==='wonder')setTab(st)}catch(e){}
+loadGeo().then(geo=>{
+  buildIndex(geo);
+  $('mapmsg').hidden=true;
+  svg.call(zoom).on('dblclick.zoom',null);
+  svg.on('click',()=>{});
+  drawStatic(); if(tab==='world')resetView(); else if(tab==='wonder')wLayout(); updateStats();
+}).catch(()=>{$('mapmsg').textContent='โหลดแผนที่ไม่สำเร็จ ยังเช็กอินผ่านช่องค้นหาด้านบนได้ ลองรีเฟรชหน้านี้อีกครั้ง'});
+})();
+</script>
+</body>
+</html>
