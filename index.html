@@ -164,6 +164,13 @@ header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-be
 .row-h h2{font-family:var(--f-display);font-weight:600;font-size:1.1rem;margin:0}
 details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
 .bk{display:grid;gap:8px;margin-top:10px}
+.bk input{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:9px 10px;font-size:.88rem;outline:none}
+.bk input:focus{border-color:var(--visited)}
+.gst{font-size:.74rem;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted);white-space:nowrap}
+.gst.ok{color:var(--on-visited);background:var(--visited);border-color:var(--visited)}
+.gst.busy{color:var(--fg)}
+.gst.err{color:#d24a3c;border-color:#d24a3c}
+.gtxt,.gmsg{margin:8px 0 0;font-size:.84rem;color:var(--muted)}
 .bk textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px;font-family:var(--f-mono);font-size:.75rem;resize:vertical}
 .bk .btns{display:flex;gap:8px;flex-wrap:wrap}
 .bk button{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 12px;font-size:.85rem}
@@ -293,6 +300,20 @@ details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
       <div class="empty" id="stampEmpty">ยังไม่มีแสตมป์ แตะประเทศบนแผนที่หรือค้นหาด้านบนเพื่อเช็กอินประเทศแรก</div>
     </section>
 
+    <section class="card" id="gCard">
+      <div class="row-h"><h2>Google Drive</h2><span class="gst" id="gStat">ยังไม่เชื่อม</span></div>
+      <p class="gtxt">เก็บเช็กอินและรูปทั้งหมดไว้ในโฟลเดอร์ "เช็กอินรอบโลก" ใน Drive ของคุณ เปิดจากเครื่องไหนก็เห็นเหมือนกัน</p>
+      <div class="bk" id="gForm">
+        <input id="gUrl" type="url" autocomplete="off" placeholder="ลิงก์ Apps Script (ลงท้ายด้วย /exec)" aria-label="ลิงก์ Apps Script">
+        <input id="gKey" type="password" autocomplete="off" placeholder="รหัสที่ตั้งไว้ใน Code.gs" aria-label="รหัส">
+        <div class="btns"><button id="gConnect">เชื่อมต่อ</button></div>
+      </div>
+      <div class="bk" id="gOnBox" hidden>
+        <div class="btns"><button id="gSyncBtn">ซิงก์ตอนนี้</button><button id="gOff">ยกเลิกการเชื่อม</button></div>
+      </div>
+      <p class="gmsg" id="gMsg"></p>
+    </section>
+
     <section class="card">
       <details>
         <summary>สำรอง / กู้คืนข้อมูล</summary>
@@ -412,7 +433,7 @@ const contName=Object.fromEntries(CONT.map(c=>[c[0],c[1]]));
 const KEY='world-checkin.v1';
 let visited={};
 try{visited=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){visited={}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(visited))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(visited))}catch(e){}gDirty()}
 
 let dnTh=null,dnEn=null;
 try{dnTh=new Intl.DisplayNames(['th'],{type:'region'});dnEn=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
@@ -757,7 +778,7 @@ Object.assign(PDEF,{
 const P=cc=>PDEF[cc]||(PDEF[cc]={unit:'เขตการปกครอง',names:null});
 const PKEY='world-checkin.prov.v1';
 let pvis={}; try{pvis=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){pvis={}}
-function psave(){try{localStorage.setItem(PKEY,JSON.stringify(pvis))}catch(e){}}
+function psave(){try{localStorage.setItem(PKEY,JSON.stringify(pvis))}catch(e){}gDirty()}
 let pCur='TH', pSel=null, pW=1000, pH=600, pProj=null, pPath=null, pPaths=null, pzK=1;
 try{const pc=localStorage.getItem('world-checkin.provCountry');if(pc&&PALL.includes(pc))pCur=pc}catch(e){}
 const pGeo={};
@@ -986,7 +1007,7 @@ const WD=[
 ];
 const WKEY='world-checkin.wonders.v1';
 let wvis={}; try{wvis=JSON.parse(localStorage.getItem(WKEY)||'{}')||{}}catch(e){wvis={}}
-function wsave(){try{localStorage.setItem(WKEY,JSON.stringify(wvis))}catch(e){}}
+function wsave(){try{localStorage.setItem(WKEY,JSON.stringify(wvis))}catch(e){}gDirty()}
 const wById=Object.fromEntries(WD.map(w=>[w.id,w]));
 const wListName=Object.fromEntries(WLISTS.map(l=>[l.k,l]));
 let wFilter='all', wSel=null, wW=1000, wH=600, wProj=null, wPath=null, wK=1, wDrawn=false;
@@ -1104,7 +1125,7 @@ wRenderFilters(); wRenderList(); wRenderSide();
 // ---------- stamp photos ----------
 const PHKEY='world-checkin.photos.v1';
 let photos={}; try{photos=JSON.parse(localStorage.getItem(PHKEY)||'{}')||{}}catch(e){photos={}}
-function phsave(){try{localStorage.setItem(PHKEY,JSON.stringify(photos))}catch(e){$('smMsg').textContent='พื้นที่เก็บข้อมูลในเครื่องเต็ม บันทึกไม่ได้'}}
+function phsave(){try{localStorage.setItem(PHKEY,JSON.stringify(photos))}catch(e){$('smMsg').textContent='พื้นที่เก็บข้อมูลในเครื่องเต็ม บันทึกไม่ได้'}gDirty()}
 const photosForBackup=()=>Object.fromEntries(Object.entries(photos).map(([k,a])=>[k,a.filter(x=>x.a)]).filter(([,a])=>a.length));
 let assetsApi=null;
 (async()=>{try{if(window.claude&&typeof window.claude.use==='function')assetsApi=await window.claude.use('assets')}catch(e){assetsApi=null}})();
@@ -1116,8 +1137,13 @@ const urlCache={};
 async function photoUrl(p){
   if(!p)return null;
   if(p.a)return '/_blob/'+p.a;
-  if(urlCache[p.k])return urlCache[p.k];
-  try{const b=await idbDo('readonly',st=>st.get(p.k));if(!b)return null;return urlCache[p.k]=URL.createObjectURL(b)}catch(e){return null}
+  const k=p.k||(p.g?'g'+p.g:null); if(!k)return null;
+  if(urlCache[k])return urlCache[k];
+  try{
+    let b=null; try{b=await idbDo('readonly',st=>st.get(k))}catch(e){}
+    if(!b&&p.g&&gOn()){const j=await gCall('photo',{id:p.g});b=b64ToBlob(j.data,j.mime);try{await idbDo('readwrite',st=>st.put(b,k))}catch(e){}}
+    if(!b)return null; return urlCache[k]=URL.createObjectURL(b);
+  }catch(e){return null}
 }
 async function shrink(file){
   let src,w,h,url=null;
@@ -1164,6 +1190,7 @@ $('smPhotos').addEventListener('click',async e=>{
   if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='ยืนยันลบ';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='ลบ'}},3000);return}
   const arr=photos[smId]||[], i=+b.dataset.del, p=arr[i]; if(!p)return;
   arr.splice(i,1); if(!arr.length)delete photos[smId]; phsave();
+  if(p.g&&gOn())gCall('delete',{id:p.g}).catch(()=>{});
   try{if(p.a&&assetsApi)await assetsApi.delete(p.a); else if(p.k){await idbDo('readwrite',st=>st.delete(p.k)); if(urlCache[p.k]){URL.revokeObjectURL(urlCache[p.k]);delete urlCache[p.k]}}}catch(err){}
   renderPhotos();
 });
@@ -1176,6 +1203,7 @@ $('smFile').addEventListener('change',async e=>{
       const blob=await shrink(f); let rec=null;
       if(assetsApi){try{const r=await assetsApi.upload(blob,{type:'image/jpeg'});rec={a:r.id}}catch(err){rec=null}}
       if(!rec){const k='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);await idbDo('readwrite',st=>st.put(blob,k));rec={k}}
+      if(!rec.a&&gOn()){try{rec.g=await gUploadBlob(blob,id,smTitle)}catch(err){}}
       rec.cap=''; rec.t=Date.now(); arr.push(rec); phsave(); ok++;
     }catch(err){fail++}
   }
@@ -1194,6 +1222,110 @@ $('smMap').onclick=()=>{
 };
 $('pPhotos').onclick=()=>{if(pSel)openProvAlbum(pCur,pSel)};
 $('sPhotos').onclick=()=>{if(selId)openStamp(selId)};
+
+
+// ---------- Google Drive sync (via the user's own Apps Script) ----------
+var gcfg={}, gTimer=null, gBusy=false, gAgain=false;
+try{gcfg=JSON.parse(localStorage.getItem('world-checkin.gdrive.v1')||'{}')||{}}catch(e){gcfg={}}
+function gcfgSave(){try{localStorage.setItem('world-checkin.gdrive.v1',JSON.stringify(gcfg))}catch(e){}}
+function gOn(){return !!(gcfg&&gcfg.url&&gcfg.key)}
+function gDirty(){
+  if(!gcfg)return;
+  gcfg.localU=Date.now(); gcfgSave();
+  if(!gOn())return;
+  clearTimeout(gTimer); gTimer=setTimeout(()=>gSync(),1500);
+}
+async function gCall(action,payload){
+  const r=await fetch(gcfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:gcfg.key,action},payload||{}))});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json(); if(!j.ok)throw new Error(j.error||'ผิดพลาด'); return j;
+}
+function b64ToBlob(b64,mime){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime||'image/jpeg'})}
+function blobToB64(b){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)})}
+async function gUploadBlob(blob,key,title){
+  const safe=String(key).replace(/[|/\\]/g,'-');
+  const j=await gCall('upload',{name:safe+'-'+Date.now()+'.jpg',mime:'image/jpeg',desc:title||'',data:await blobToB64(blob)});
+  return j.id;
+}
+function gState(){
+  const ph={};Object.entries(photos).forEach(([k,a])=>{const v=a.filter(x=>x.g||x.a).map(x=>({g:x.g,a:x.a,cap:x.cap||'',t:x.t||0}));if(v.length)ph[k]=v});
+  return {v:1,c:visited,p:pvis,w:wvis,ph};
+}
+const mObj=(a,b)=>{const o=Object.assign({},a||{});for(const k in(b||{})){if(!o[k]||((b[k]&&b[k].t)||0)>((o[k]&&o[k].t)||0))o[k]=b[k]}return o};
+function gMerge(L,R){
+  const p={};new Set([...Object.keys(L.p||{}),...Object.keys(R.p||{})]).forEach(cc=>p[cc]=mObj((L.p||{})[cc],(R.p||{})[cc]));
+  const ph={};new Set([...Object.keys(L.ph||{}),...Object.keys(R.ph||{})]).forEach(k=>{
+    const out=[...((L.ph||{})[k]||[])].map(x=>Object.assign({},x));
+    ((R.ph||{})[k]||[]).forEach(r=>{const m=out.find(x=>(r.g&&x.g===r.g)||(r.a&&x.a===r.a));if(!m)out.push(Object.assign({},r));else if(!m.cap&&r.cap)m.cap=r.cap});
+    if(out.length)ph[k]=out;
+  });
+  return {c:mObj(L.c,R.c),p,w:mObj(L.w,R.w),ph};
+}
+function gApply(st){
+  visited=st.c||{}; pvis=st.p||{}; wvis=st.w||{};
+  // keep local-only photos (not yet in Drive) and local cache keys
+  const old=photos, nw={};
+  Object.entries(st.ph||{}).forEach(([k,a])=>{nw[k]=a.map(r=>{const m=(old[k]||[]).find(x=>(r.g&&x.g===r.g)||(r.a&&x.a===r.a));return Object.assign({},r,m&&m.k?{k:m.k}:{})})});
+  Object.entries(old).forEach(([k,a])=>a.forEach(x=>{if(!x.g&&!x.a){(nw[k]||(nw[k]=[])).push(x)}}));
+  photos=nw;
+  try{localStorage.setItem(KEY,JSON.stringify(visited));localStorage.setItem(PKEY,JSON.stringify(pvis));localStorage.setItem(WKEY,JSON.stringify(wvis));localStorage.setItem(PHKEY,JSON.stringify(photos))}catch(e){}
+  paintState();updateStats();updateSheet();pRefresh();wRefresh();
+}
+function gShow(state,msg){
+  const el=$('gStat'); el.className='gst '+(state||'');
+  el.textContent={ok:'ซิงก์แล้ว',busy:'กำลังซิงก์…',err:'ซิงก์ไม่สำเร็จ'}[state]||'ยังไม่เชื่อม';
+  if(msg!==undefined)$('gMsg').textContent=msg;
+  $('gForm').hidden=gOn(); $('gOnBox').hidden=!gOn();
+}
+async function gUploadPending(){
+  let n=0;
+  for(const [key,arr] of Object.entries(photos)){
+    for(const x of arr){
+      if(x.g||x.a||!x.k)continue;
+      try{const b=await idbDo('readonly',st=>st.get(x.k));if(!b)continue;x.g=await gUploadBlob(b,key,key.includes('|')?'':(C[key]?C[key].th:''));n++;
+        try{localStorage.setItem(PHKEY,JSON.stringify(photos))}catch(e){}}catch(e){}
+    }
+  }
+  return n;
+}
+async function gSync(){
+  if(!gOn())return;
+  if(gBusy){gAgain=true;return}
+  gBusy=true; gShow('busy'); const startLocalU=gcfg.localU||0;
+  try{
+    const up=await gUploadPending();
+    const j=await gCall('load'); const R=j.data;
+    const last=gcfg.lastSync||0, localU=gcfg.localU||0, remoteU=(R&&R.u)||0;
+    const localChanged=localU>last, remoteChanged=remoteU>last;
+    let push=false;
+    if(!R){push=true}
+    else if(!last){gApply(gMerge(gState(),R));push=true}
+    else if(remoteChanged&&!localChanged&&!up){gApply(R)}
+    else if(remoteChanged){gApply(gMerge(gState(),R));push=true}
+    else if(localChanged||up){push=true}
+    let u=remoteU;
+    if(push){const st=gState();st.u=u=Date.now();await gCall('save',{data:st})}
+    gcfg.lastSync=Math.max(u,remoteU); if((gcfg.localU||0)===startLocalU)gcfg.localU=Math.min(startLocalU,gcfg.lastSync); gcfgSave();
+    const t=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+    gShow('ok','ซิงก์ล่าสุด '+t+(up?` · อัปโหลดรูป ${up} รูป`:''));
+  }catch(e){
+    gShow('err',String(e.message||e).includes('รหัส')?'รหัสไม่ตรงกับใน Code.gs':'ติดต่อ Drive ไม่ได้ จะลองใหม่เมื่อมีการเปลี่ยนแปลง ('+(e.message||e)+')');
+  }finally{
+    gBusy=false; if(gAgain){gAgain=false;setTimeout(gSync,500)}
+  }
+}
+$('gConnect').onclick=async()=>{
+  const url=$('gUrl').value.trim(), key=$('gKey').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$('gMsg').textContent='ลิงก์ต้องขึ้นต้นด้วย https://script.google.com และลงท้ายด้วย /exec';return}
+  if(!key){$('gMsg').textContent='ใส่รหัสที่ตั้งไว้ใน Code.gs';return}
+  const prev=gcfg; gcfg={url,key,localU:Date.now()};
+  gShow('busy','กำลังเชื่อมต่อ…');
+  try{await gCall('ping');gcfgSave();$('gKey').value='';await gSync()}
+  catch(e){gcfg=Object.assign({},prev,{url:null,key:null});gShow('err',String(e.message||e).includes('รหัส')?'รหัสไม่ตรงกับใน Code.gs':'เชื่อมต่อไม่ได้ ตรวจลิงก์ /exec และตั้งค่า "ทุกคน" ตอน Deploy ('+(e.message||e)+')')}
+};
+$('gSyncBtn').onclick=()=>gSync();
+$('gOff').onclick=()=>{gcfg={localU:Date.now()};gcfgSave();gShow('', 'ยกเลิกการเชื่อมแล้ว ข้อมูลใน Drive ยังอยู่ครบ');};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&gOn()&&Date.now()-(gcfg.lastPull||0)>60000){gcfg.lastPull=Date.now();gSync()}});
 
 // ---------- tabs ----------
 let tab='world';
@@ -1217,6 +1349,7 @@ updateStats();
 renderPCountries(); pRenderSide();
 {let rt; window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(tab==='world'){if(mapReady)resetView()}else if(tab==='prov')pLayout();else wLayout()},150)});}
 try{const st=localStorage.getItem('world-checkin.tab');if(st==='prov'||st==='wonder')setTab(st)}catch(e){}
+gShow(''); if(gOn())gSync();
 loadGeo().then(geo=>{
   buildIndex(geo);
   $('mapmsg').hidden=true;

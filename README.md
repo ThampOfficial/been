@@ -11,3 +11,19 @@
 ข้อมูลเก็บในเบราว์เซอร์ (localStorage และ IndexedDB สำหรับรูป) ใช้ปุ่มสำรอง/กู้คืนเพื่อย้ายข้อมูลระหว่างเครื่อง
 
 เปิดใช้: เปิด `index.html` ในเบราว์เซอร์ หรือเปิด GitHub Pages ของ repo นี้
+
+## เก็บข้อมูลและรูปไว้ใน Google Drive
+
+แอปซิงก์เช็กอิน จังหวัด สิ่งมหัศจรรย์ และรูปทั้งหมด ไปไว้ในโฟลเดอร์ `เช็กอินรอบโลก` ใน Drive ของคุณ ผ่าน Apps Script ของคุณเอง
+
+1. เปิด [script.google.com](https://script.google.com) แล้วสร้างโปรเจกต์ใหม่
+2. วางโค้ดจาก [`apps-script/Code.gs`](apps-script/Code.gs) และเปลี่ยน `SECRET` เป็นรหัสของคุณ
+3. กด **Deploy → New deployment** เลือกประเภท **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+4. กดอนุญาตสิทธิ์ Drive แล้วคัดลอกลิงก์ที่ลงท้ายด้วย `/exec`
+5. ในแอป ไปที่การ์ด **Google Drive** วางลิงก์และรหัส แล้วกด **เชื่อมต่อ**
+
+ทำครั้งเดียวต่อเครื่อง หลังจากนั้นทุกการเปลี่ยนแปลงจะซิงก์เอง ใน Drive จะมี `data.json`, โฟลเดอร์ `photos/` และ `backups/` (สำรองวันละไฟล์)
+
+ถ้าแก้ Code.gs ภายหลัง ให้ใช้ **Deploy → Manage deployments → Edit → New version** เพื่อให้ลิงก์เดิมใช้ได้ต่อ
